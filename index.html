@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DATS 6312: First-Principles NLP Curriculum &amp; Live Decoders</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="styles.css?v=9baafb2499" />
+</head>
+<body>
+  <header class="top-bar">
+    <div class="shell bar-inner">
+      <div class="brand-group">
+        <span class="eyebrow">DATS 6312</span>
+        <span class="term-label">GWU FALL 2026</span>
+      </div>
+      <nav class="tab-nav" id="main-tabs" aria-label="Course sections">
+        <button type="button" class="tab-btn active" data-tab="concepts">Concepts (0 to 1)</button>
+        <button type="button" class="tab-btn" data-tab="lectures">Lectures</button>
+        <button type="button" class="tab-btn" data-tab="homeworks">Homeworks</button>
+        <button type="button" class="tab-btn" data-tab="quizzes">Quizzes &amp; Exams</button>
+        <button type="button" class="tab-btn" data-tab="exercises">Class Exercises</button>
+      </nav>
+      <div class="util-links">
+        <a id="issues-link" class="text-link" href="https://github.com/ilgazkuscu/dats6312-nlp/issues" target="_blank" rel="noopener">Feedback <span id="live-issue-count" class="count-inline">0</span></a>
+        <a id="repo-link" class="text-link" href="https://github.com/amir-jafari/NLP" target="_blank" rel="noopener">Codebase</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell main-content">
+    <section class="hero-block" id="hero-header">
+      <h1 class="page-title">From Raw Bytes to Multi-Agent Graph Transformers</h1>
+      <p class="lead-line" id="hero-summary">Worked first-principles guide to all 49 DATS 6312 topics, with interactive parameter checks, checkpoints, and bug labs.</p>
+      <div class="meta-strip" id="sync-strip">
+        <span id="meta-instructor">Instructor: Amir Jafari, PhD</span>
+        <span class="sep">|</span>
+        <span id="meta-deadlines">Exam 2: Dec 7, 2026; Project: Dec 9, 2026</span>
+        <span class="sep">|</span>
+        <span id="meta-synced">Synced: 2026-12-02</span>
+      </div>
+    </section>
+
+    <section class="tab-panel active" id="tab-concepts" aria-labelledby="concepts-heading">
+      <div class="section-head">
+        <h2 id="concepts-heading" class="sec-h2">Curriculum Roadmap</h2>
+        <p class="sec-lead">Predict from the worked example, then flip the controls on the right to see where each method breaks or wins.</p>
+      </div>
+
+      <div class="mastery-bar" id="mastery-bar" aria-label="Course progress">
+        <div class="mastery-stats">
+          <span class="m-stat"><strong id="m-overall">0 / 49</strong> Topics (<span id="m-pct">0%</span>)</span>
+          <span class="sep">|</span>
+          <span class="m-stat"><strong id="m-exam2">0 / 23</strong> Exam 2 Core</span>
+          <span class="sep">|</span>
+          <span class="m-stat"><strong id="m-quizzes">0 / 10</strong> Quizzes Passed</span>
+          <span class="sep">|</span>
+          <span class="m-stat"><strong id="m-bugs">0 / 10</strong> Bug Labs Solved</span>
+          <button type="button" id="focus-mode-btn" class="act-btn">Focus Mode: Off</button>
+          <button type="button" id="reset-progress-btn" class="text-btn">Reset</button>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="m-bar-fill" style="width:0%"></div></div>
+      </div>
+
+      <div class="roadmap-strip" id="roadmap-strip" aria-label="10-stage causal progression"></div>
+
+      <div class="filter-bar" role="group" aria-label="Module scope">
+        <button type="button" class="filter-btn active" data-part="all">Full Path: Stages 1 to 10 (49)</button>
+        <button type="button" class="filter-btn" data-part="part2">Exam 2 Core: Stages 6 to 10 (23)</button>
+        <button type="button" class="filter-btn" data-part="part1">Classical Foundations: Stages 1 to 5 (26)</button>
+        <input type="search" id="concept-search" class="search-input" placeholder="Search concept, symbol, or slide" aria-label="Filter topics" />
+      </div>
+
+      <div id="modules-container"></div>
+    </section>
+
+    <section class="tab-panel" id="tab-lectures" aria-labelledby="lectures-heading" hidden>
+      <div class="section-head">
+        <h2 id="lectures-heading" class="sec-h2">Slide Decks and By-Hand Derivations</h2>
+        <p class="sec-lead">Indexes 374 extracted slide pages alongside textbook chapters and repository directories.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="lectures-table">
+          <thead>
+            <tr>
+              <th>Deck</th>
+              <th>Schedule</th>
+              <th>Pages</th>
+              <th>Slide &amp; Book Lineage</th>
+              <th>Worked Slide Derivations</th>
+              <th>Repo</th>
+              <th>Peer Fix</th>
+            </tr>
+          </thead>
+          <tbody id="lectures-tbody"></tbody>
+        </table>
+      </div>
+      <p class="table-note">Adding a missing Blackboard PDF locally flips its row from Missing to Indexed on the next sync command.</p>
+    </section>
+
+    <section class="tab-panel" id="tab-homeworks" aria-labelledby="homeworks-heading" hidden>
+      <div class="section-head">
+        <h2 id="homeworks-heading" class="sec-h2">Assignment Deliverables and Pitfalls</h2>
+        <p class="sec-lead">Maps each homework specification to its required pipeline and silent grading failure mode.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="homeworks-table">
+          <thead>
+            <tr>
+              <th>Assignment</th>
+              <th>State</th>
+              <th>Local References</th>
+              <th>Required Engineering Pipeline</th>
+              <th>Silent Bug to Avoid</th>
+              <th>Peer Fix</th>
+            </tr>
+          </thead>
+          <tbody id="homeworks-tbody"></tbody>
+        </table>
+      </div>
+      <p class="table-note">Post Blackboard prompt notes for HW 5 through HW 9 via Feedback without attaching copyrighted files.</p>
+    </section>
+
+    <section class="tab-panel" id="tab-quizzes" aria-labelledby="quizzes-heading" hidden>
+      <div class="section-head">
+        <h2 id="quizzes-heading" class="sec-h2">Quiz Blueprints and Leaderboard Contracts</h2>
+        <p class="sec-lead">Pairs Part 1 all-or-nothing MCQ code traps with Part 2 20-minute toy verification checks.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="quizzes-table">
+          <thead>
+            <tr>
+              <th>Assessment</th>
+              <th>Date</th>
+              <th>State</th>
+              <th>Toy Check &amp; Scoring Contract</th>
+              <th>Verified Grading Traps</th>
+              <th>Peer Fix</th>
+            </tr>
+          </thead>
+          <tbody id="quizzes-tbody"></tbody>
+        </table>
+      </div>
+      <p class="table-note">Quadratic Kappa weights off-by-k class errors by k squared whereas Macro-F1 weights every class equally.</p>
+    </section>
+
+    <section class="tab-panel" id="tab-exercises" aria-labelledby="exercises-heading" hidden>
+      <div class="section-head">
+        <h2 id="exercises-heading" class="sec-h2">In-Class Laboratory Scripts</h2>
+        <p class="sec-lead">Connects all 19 hands-on Python scripts to exact library signatures and examination transfer tasks.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="exercises-table">
+          <thead>
+            <tr>
+              <th>Module</th>
+              <th>Script</th>
+              <th>Core API Signature</th>
+              <th>Exam Role</th>
+              <th>Code</th>
+              <th>Peer Fix</th>
+            </tr>
+          </thead>
+          <tbody id="exercises-tbody"></tbody>
+        </table>
+      </div>
+      <p class="table-note">Each Script link opens the exact file inside Dr. Amir Jafari's public GitHub repository.</p>
+    </section>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="animations.js?v=9baafb2499"></script>
+  <script defer src="app.js?v=9baafb2499"></script>
+</body>
+</html>

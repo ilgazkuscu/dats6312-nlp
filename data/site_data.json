@@ -1,0 +1,2886 @@
+{
+  "course": {
+    "code": "DATS 6312",
+    "title": "Generative AI and Natural Language Processing",
+    "instructor": "Amir Jafari, PhD (GWU, Fall 2026)",
+    "exam2_date": "2026-12-07",
+    "project_date": "2026-12-09",
+    "github_source": "https://github.com/amir-jafari/NLP",
+    "feedback_repo": "ilgazkuscu/dats6312-nlp"
+  },
+  "roadmap": [
+    {
+      "stage": 1,
+      "name": "Cloud GPUs",
+      "count": 3,
+      "toolkit": true
+    },
+    {
+      "stage": 2,
+      "name": "Python for Text",
+      "count": 5
+    },
+    {
+      "stage": 3,
+      "name": "Linguistic Units",
+      "count": 8
+    },
+    {
+      "stage": 4,
+      "name": "Document Vectors",
+      "count": 5
+    },
+    {
+      "stage": 5,
+      "name": "Classifiers & Metrics",
+      "count": 5
+    },
+    {
+      "stage": 6,
+      "name": "Neural Nets & Embeddings",
+      "count": 6
+    },
+    {
+      "stage": 7,
+      "name": "Recurrent Memory",
+      "count": 5
+    },
+    {
+      "stage": 8,
+      "name": "Attention",
+      "count": 3
+    },
+    {
+      "stage": 9,
+      "name": "Transformers & BERT",
+      "count": 3
+    },
+    {
+      "stage": 10,
+      "name": "Generation, Retrieval, Graphs & Agents",
+      "count": 6
+    }
+  ],
+  "sync_meta": {
+    "synced_date": "2026-12-03",
+    "indexed_public_refs": 45,
+    "jafari_repo_files": 315,
+    "github_repo": "ilgazkuscu/dats6312-nlp"
+  },
+  "feedback_counts": {},
+  "modules": [
+    {
+      "id": "m01",
+      "step_num": 1,
+      "week": "Week 1 (Aug 24)",
+      "part": "part1",
+      "title": "Cloud GPUs",
+      "toolkit": true,
+      "hook": "A 110M-parameter model on a million-token corpus will not train in reasonable time on a laptop CPU. Where does the computation run, and what does it cost?",
+      "concepts": [
+        {
+          "id": "concept:gpu-vm-cost",
+          "title": "Cloud instance billing",
+          "source": "NLP Syllabus.pdf p.3 | Lecture 1 Items.pdf p.2",
+          "github_path": "15-Linux/Lecture Code/README.md",
+          "hook": "A course GPU VM costs about $0.52 an hour and the course gives $50. Closing the laptop or the browser tab does not stop the VM, so the meter keeps running.",
+          "mechanism": "Compute bills only while the instance runs. Disk bills every day it exists, stopped or not. Stop the VM after each session, and terminate it only when you no longer need its disk.",
+          "formula_latex": "\\text{Cost}(D) = r_{\\text{hr}}\\, h\\, D \\;+\\; r_{\\text{disk}}\\, S\\, \\frac{D}{30}",
+          "legend": "r_hr: compute rate ($/hr). h: running hours per day. D: days. r_disk: disk rate ($/GB-month), divided by 30 because disk bills monthly. S: disk size (GB).",
+          "example": "3 h/day for one week, 100 GB disk at $0.08/GB-month. Compute: 0.52 x 3 x 7 = $10.92. Disk: 100 x 0.08 x 7/30 = $1.87. Total $12.79, so $50 lasts about 3.9 weeks.",
+          "check_q": "You stop the VM nightly, then leave it stopped for the last 8 weeks of the semester without deleting it. What do those 8 weeks cost?",
+          "check_a": "Disk only: 100 x 0.08 x 56/30 ≈ $14.93.",
+          "tradeoff": "For small models and short sessions, a free notebook GPU is simpler. The VM wins when you need persistent disk and SSH.",
+          "sim": {
+            "type": "gpu_cost",
+            "inputs": "r_hr = $0.52/hr · S = 100 GB · r_disk = $0.08/GB-mo (example rates)",
+            "knobs": [
+              {
+                "key": "h",
+                "kind": "range",
+                "label": "Hours/day",
+                "min": 1,
+                "max": 24,
+                "step": 1,
+                "init": 8
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:gpu-vs-cpu",
+          "title": "When the GPU wins",
+          "source": "Lecture 1 AWS End User.pdf p.2 | Lecture 1 Readme.pdf p.8",
+          "github_path": "07-Intro_PyTorch/Lecture Code/README.md",
+          "hook": "You rent a GPU instance, yet an epoch runs at laptop speed. torch.cuda.is_available() returned False because the NVIDIA driver or CUDA build was missing, and your device line fell back to CPU without a warning. A Deep Learning AMI ships both preinstalled.",
+          "mechanism": "A GPU runs thousands of multiply-adds at once, but every call pays a fixed launch-and-transfer cost, so it only wins once the batch is large. PyTorch never moves data for you: the model and every tensor it touches must sit on one device, or the call raises.",
+          "formula_latex": "T_{\\text{CPU}} \\approx \\frac{2 B\\, d_{\\text{in}} d_{\\text{out}}}{F_{\\text{CPU}}}, \\qquad T_{\\text{GPU}} \\approx t_0 + \\frac{2 B\\, d_{\\text{in}} d_{\\text{out}}}{F_{\\text{GPU}}}",
+          "legend": "B: batch size. d_in, d_out: layer widths, so 2*B*d_in*d_out counts the multiply-adds of one linear layer. F: sustained FLOP/s. t_0: fixed cost per GPU call, the term that makes small batches lose.",
+          "example": "d_in = d_out = 1024, B = 64: 134M FLOPs. CPU at 100 GFLOP/s takes 1.34 ms. GPU at 8 TFLOP/s with t_0 = 0.05 ms takes 0.067 ms, about 20x faster.",
+          "check_q": "After an out-of-memory error you call torch.cuda.empty_cache(), yet nvidia-smi still shows the memory as used. Why?",
+          "check_a": "empty_cache only returns cached blocks that no tensor uses. Tensors you still reference, such as a stored loss that keeps its graph, stay allocated.",
+          "tradeoff": "A linear model on TF-IDF features trains fine on CPU. The GPU pays off for dense neural layers and large batches.",
+          "sim": {
+            "type": "gpu_batch",
+            "inputs": "d = 1024 · F_CPU = 100 GFLOP/s · F_GPU = 8 TFLOP/s · t_0 = 0.05 ms",
+            "knobs": [
+              {
+                "key": "B",
+                "kind": "choice",
+                "label": "Batch B",
+                "options": [
+                  1,
+                  4,
+                  16,
+                  64,
+                  256
+                ],
+                "init": 4
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:remote-ssh",
+          "title": "Editing locally, running remotely",
+          "source": "Lecture 1 PyCharm2AWS.pdf p.6 | Lecture 1 Readme.pdf pp.3-5",
+          "github_path": "01-Python_IO/Lecture Code/18_runner.py",
+          "hook": "The GPU lives on a headless Ubuntu server and you edit on a Mac. Copying files by hand after every edit is slow, and you lose track of which version ran.",
+          "mechanism": "PyCharm maps your local project to a remote folder. On save it uploads the file over SFTP (port 22), runs it with the remote python3, and streams stdout back to the IDE.",
+          "steps": [
+            "chmod 400 key.pem, because SSH refuses a private key that group or others can read.",
+            "Add an SSH interpreter: host = the instance's current public IPv4, user ubuntu, key key.pem.",
+            "Map the local folder to the remote folder and turn on automatic upload."
+          ],
+          "example": "The first connection fails with 'UNPROTECTED PRIVATE KEY FILE'. ls -l shows -rw-r--r-- (644). After chmod 400 it shows -r-------- and SSH accepts it.",
+          "check_q": "After a stop and start, PyCharm times out while the console shows the instance as running. What changed, and what are two fixes?",
+          "check_a": "AWS assigned a new public IPv4. Update the host in the interpreter settings, or attach an Elastic IP so the address survives restarts.",
+          "tradeoff": "VS Code Remote-SSH edits files directly on the server, so there is no upload step that can go stale. PyCharm's model can run old code when auto-upload is off.",
+          "sim": {
+            "type": "ssh_diag",
+            "inputs": "Target: ubuntu@<saved_ipv4>:22 with key.pem",
+            "knobs": [
+              {
+                "key": "key_mode",
+                "kind": "choice",
+                "label": "Key mode",
+                "options": [
+                  "644",
+                  "400"
+                ],
+                "init": "400"
+              },
+              {
+                "key": "state",
+                "kind": "choice",
+                "label": "Instance",
+                "options": [
+                  "running",
+                  "stopped"
+                ],
+                "init": "running"
+              },
+              {
+                "key": "restarted",
+                "kind": "choice",
+                "label": "Restarted (no EIP)",
+                "options": [
+                  "no",
+                  "yes"
+                ],
+                "init": "yes"
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Stanford CS224N Python & Cloud Setup",
+          "url": "https://web.stanford.edu/class/cs224n/",
+          "kind": "Docs"
+        },
+        {
+          "title": "PyTorch CUDA Semantics",
+          "url": "https://pytorch.org/docs/stable/notes/cuda.html",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m01-1",
+          "prompt": "Which actions stop the compute charge of an EC2 GPU instance? (Select all)",
+          "options": [
+            "Closing the console's browser tab",
+            "Stopping the instance",
+            "Terminating the instance",
+            "Ending PyCharm's SSH session"
+          ],
+          "correct": [
+            1,
+            2
+          ],
+          "explain": "Stopping and terminating both halt compute charges. Termination also deletes the root disk, ending the disk charge."
+        },
+        {
+          "id": "q-m01-2",
+          "prompt": "Which statements are true? (Select all)",
+          "options": [
+            "Under the 1.2 model, going from B=64 to B=128 doubles CPU time but raises GPU time by far less than double.",
+            "torch.cuda.is_available() == True guarantees that training runs on the GPU.",
+            "SSH rejects a private key with mode 644.",
+            "After a stop and start without an Elastic IP, the public IPv4 stays the same."
+          ],
+          "correct": [
+            0,
+            2
+          ],
+          "explain": "GPU time goes from 0.067 to 0.084 ms (fixed t_0 dominates). B fails when tensors are never moved to the GPU."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m01",
+        "title": "EC2 training loop",
+        "instruction": "Click the line that raises.",
+        "code_lines": [
+          "device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')",
+          "model = TextClassifier(vocab_size=5000, num_classes=4).to(device)",
+          "for texts, labels in train_loader:",
+          "    logits = model(texts)",
+          "    loss = criterion(logits, labels.to(device))",
+          "    loss.backward()"
+        ],
+        "bug_line_idx": 3,
+        "hint": "Check which device texts lives on compared with model when calling model(texts).",
+        "fix_explanation": "texts is still on the CPU while the model is on cuda:0, so the forward pass raises 'Expected all tensors to be on the same device'.",
+        "fixed_line": "    logits = model(texts.to(device))"
+      }
+    },
+    {
+      "id": "m02",
+      "step_num": 2,
+      "week": "Week 2 (Aug 31)",
+      "part": "part1",
+      "title": "Python for Text",
+      "hook": "Raw corpora arrive as byte streams on disk. How do we load millions of lines, slice substrings, look keys up and tally frequencies without exhausting RAM or time?",
+      "concepts": [
+        {
+          "id": "concept:file-streaming",
+          "title": "Streaming a file",
+          "source": "NLP HW2.pdf p.2 | 01-Python_IO/05_Open_text_file.py",
+          "github_path": "01-Python_IO/Lecture Code/05_Open_text_file.py",
+          "hook": "A 20 GB corpus dump crashes a 16 GB VM on f.read(), because the whole file becomes one string before your code sees a single line.",
+          "mechanism": "A file object is an iterator. for line in f pulls one buffered chunk (8 KB by default), hands you one line, and reuses the buffer, so memory follows the longest line rather than the file. Like any iterator, it is used up after one pass.",
+          "formula_latex": "\\text{RAM}_{\\text{stream}} = O\\!\\left(\\max_i |\\ell_i|\\right) \\qquad \\text{vs.} \\qquad \\text{RAM}_{\\text{read}} = O\\!\\left(\\sum_{i=1}^{N} |\\ell_i|\\right)",
+          "legend": "l_i: line i. |l_i|: its length in bytes. N: number of lines.",
+          "example": "1,000,000 lines of 120 bytes. f.read() builds one 120 MB string. f.readlines() builds 1M string objects of 161 bytes each on CPython 3.12+, plus an 8-byte pointer each, about 169 MB. Streaming holds one 8 KB buffer and the current line.",
+          "check_q": "A 2 GB JSON export is written on a single line. How much RAM does for line in f need?",
+          "check_a": "About 2 GB. Streaming is bounded by the longest line, and this file has only one.",
+          "tradeoff": "A file that fits easily in RAM and gets scanned many times is faster to read once and keep.",
+          "sim": {
+            "type": "stream_ram",
+            "inputs": "120 bytes/line · io.DEFAULT_BUFFER_SIZE = 8 KB",
+            "knobs": [
+              {
+                "key": "k_lines",
+                "kind": "range",
+                "label": "Lines (k)",
+                "min": 10,
+                "max": 1000,
+                "step": 10,
+                "init": 80
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:char-ngrams",
+          "title": "Lowercasing and slicing into character n-grams",
+          "source": "01-Python_IO/02_Slicing.py | NLP Lec 2.1.pdf p.11",
+          "github_path": "01-Python_IO/Lecture Code/02_Slicing.py",
+          "hook": "Your vocabulary holds 'Refund', 'refund' and 'refnd' as three unrelated keys, so what the model learns about one says nothing about the others.",
+          "mechanism": "Lowercasing folds case. Slicing a padded word into overlapping windows gives character n-grams, so 'refund' and 'refunded' share most pieces and even a typo keeps some. Strings are immutable, so lower() returns a new string.",
+          "formula_latex": "s[a:b:k] = (s_a,\\, s_{a+k},\\, s_{a+2k},\\, \\dots), \\qquad \\text{grams}_n(w) = \\{\\, \\tilde w[i:i+n] \\;:\\; 0 \\le i \\le |\\tilde w| - n \\,\\}",
+          "legend": "a: start (inclusive). b: stop (exclusive). k: step. n: n-gram size. w_tilde: the word with one space on each side, which is how scikit-learn's char_wb analyzer marks word edges.",
+          "example": "' refund ' with n = 3 gives ' re', 'ref', 'efu', 'fun', 'und', 'nd '. 'refunded' shares 5 of those 6.",
+          "check_q": "Skip lowercasing. How many 3-grams do 'Refund' and 'refund' share?",
+          "check_a": "4 of 6. Only ' Re' and 'Ref' differ from ' re' and 'ref'.",
+          "tradeoff": "Char n-grams multiply the feature count, and short clean texts do fine with word features. Exam 1's best run used both: word (1,2)-grams plus char_wb (3,5)-grams scored 0.8961.",
+          "sim": {
+            "type": "char_ngram",
+            "inputs": "Lowercased words: 'refund', 'refunded', 'refnd' (char_wb padded)",
+            "knobs": [
+              {
+                "key": "n",
+                "kind": "choice",
+                "label": "n-gram size",
+                "options": [
+                  3,
+                  4,
+                  5
+                ],
+                "init": 4
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:hash-lookup",
+          "title": "Sets and dicts: one hash, one bucket",
+          "source": "NLP Lec 2.2 Syntax.pdf p.13 | 01-Python_IO/15_Deafult_Dic.py",
+          "github_path": "01-Python_IO/Lecture Code/15_Deafult_Dic.py",
+          "hook": "Filtering stopwords with if w not in stop_list makes preprocessing crawl, because every check walks the list from the front.",
+          "mechanism": "A set or dict hashes the key to a bucket and looks only there, so a lookup costs about one probe at any size. Only immutable keys can be hashed.",
+          "formula_latex": "T_{\\text{list}}(n) = O(n) \\qquad \\text{vs.} \\qquad T_{\\text{set}}(n) = O(1) \\text{ expected, probing bucket } h(w) \\bmod M",
+          "legend": "n: items in the container. h(w): hash of w. M: number of buckets.",
+          "example": "1M tokens, a 200-word stopword list, half the tokens are stopwords. A hit scans 100 items on average and a miss scans all 200: 1M x (0.5 x 100 + 0.5 x 200) = 150M comparisons. A set needs about 1M probes, 150x fewer.",
+          "check_q": "counts[['the', 'cat']] += 1 raises TypeError. Why, and what is the fix?",
+          "check_a": "A list is mutable, so it has no stable hash. Use the tuple ('the', 'cat').",
+          "tradeoff": "Below about ten items, a list or tuple is just as fast and keeps order.",
+          "sim": {
+            "type": "hash_lookup",
+            "inputs": "1M tokens · 50% hit rate · hash randomized per process",
+            "knobs": [
+              {
+                "key": "n",
+                "kind": "choice",
+                "label": "Container size n",
+                "options": [
+                  20,
+                  200,
+                  2000,
+                  20000
+                ],
+                "init": 2000
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:counter-deque",
+          "title": "Counting and sliding windows",
+          "source": "NLP Lec 2.2 Syntax.pdf pp.11-15 | 01-Python_IO/14_Counter.py",
+          "github_path": "01-Python_IO/Lecture Code/14_Counter.py",
+          "hook": "You need word frequencies plus a fixed-width window of recent words. Keeping the window with list.pop(0) shifts every remaining element on each step, so a 100k-token pass turns quadratic.",
+          "mechanism": "Counter is a dict of integer tallies. deque(maxlen=w) is a double-ended queue: appending on the right drops the oldest item on the left in O(1).",
+          "formula_latex": "c(w) = \\sum_{t=1}^{T} \\mathbb{1}[x_t = w], \\qquad \\text{TTR} = \\frac{|\\{w : c(w) > 0\\}|}{T}",
+          "legend": "x_t: token at position t. T: tokens seen. c(w): count of type w. TTR: type-token ratio, a lexical diversity score.",
+          "example": "'the dog ran the cat ran the dog barked' has T = 9, five types and c('the') = 3, so TTR = 5/9 = 0.56.",
+          "check_q": "A 50-token review has TTR 0.70 and a 500-token review has 0.40. Is the first more diverse?",
+          "check_a": "You cannot tell. TTR falls as texts grow, so it only compares texts of equal length.",
+          "tradeoff": "A Counter grows with the vocabulary. When that will not fit, a hashing vectorizer caps memory by sending words to a fixed number of buckets.",
+          "sim": {
+            "type": "counter_deque",
+            "inputs": "'the dog ran the cat ran the dog barked' · window w = 3",
+            "knobs": [
+              {
+                "key": "t",
+                "kind": "range",
+                "label": "Position t",
+                "min": 1,
+                "max": 9,
+                "step": 1,
+                "init": 4
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:cli-grader",
+          "title": "The grader's command line",
+          "toolkit": true,
+          "source": "Exam1_description.pdf pp.2-3 | 01-Python_IO/18_required_arg.py",
+          "github_path": "01-Python_IO/Lecture Code/18_required_arg.py",
+          "hook": "The grader runs python3 <Name>_inference.py --data_path ../Data/ --split test with no one at the keyboard. A hardcoded desktop path crashes and an input() prompt waits forever, so both score zero.",
+          "mechanism": "argparse turns command-line flags into variables. The script then reuses what was fitted on train and touches only the requested split.",
+          "steps": [
+            "Parse --data_path and --split.",
+            "Load the saved vectorizer and LabelEncoder. Never refit them.",
+            "Keep rows where df['split'] == args.split.",
+            "Save one prediction per row, in row order, under the required filename."
+          ],
+          "example": "Train labels ['neg', 'neu', 'pos'] encode to 0, 1, 2. Suppose a test split has no 'neu'. Refitting the encoder there yields classes ['neg', 'pos'], so your model's 1 (neu) decodes as 'pos' and its 2 raises 'unseen labels'.",
+          "check_q": "Your script passes locally, but the grader expected 1,200 predictions and received 6,000. What was skipped?",
+          "check_a": "Step 3. The script predicted every row instead of only the requested split.",
+          "sim": {
+            "type": "cli_grader",
+            "inputs": "Train classes ['neg','neu','pos'] · test split omits 'neu'",
+            "knobs": [
+              {
+                "key": "hardcoded",
+                "kind": "toggle",
+                "label": "Hardcoded path",
+                "init": false
+              },
+              {
+                "key": "prompt",
+                "kind": "toggle",
+                "label": "input() prompt",
+                "init": false
+              },
+              {
+                "key": "refit",
+                "kind": "toggle",
+                "label": "Refit encoder",
+                "init": true
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Python argparse Official Tutorial",
+          "url": "https://docs.python.org/3/howto/argparse.html",
+          "kind": "Docs"
+        },
+        {
+          "title": "Python collections (Counter, defaultdict, deque)",
+          "url": "https://docs.python.org/3/library/collections.html",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m02-1",
+          "prompt": "You scan a 50 GB file of tweets, one per line, on a 16 GB VM. Which choices keep memory flat as more lines are read? (Select all)",
+          "options": [
+            "for line in f: while incrementing a line counter",
+            "lines = f.readlines(), then loop over lines",
+            "text = f.read().lower()",
+            "deque(maxlen=5) holding the last five tokens"
+          ],
+          "correct": [
+            0,
+            3
+          ],
+          "explain": "Streaming one line at a time and bounding history with deque(maxlen=5) keep RAM constant as line count grows."
+        },
+        {
+          "id": "q-m02-2",
+          "prompt": "Which statements are true? (Select all)",
+          "options": [
+            "Membership in a 20,000-word set costs about the same as in a 20-word set.",
+            "s.lower() changes s in place.",
+            "Appending to a full deque(maxlen=3) drops its oldest item.",
+            "An inference script should refit the vectorizer on the test split so the vocabulary matches."
+          ],
+          "correct": [
+            0,
+            2
+          ],
+          "explain": "Set lookup is O(1) expected, and a bounded deque drops from the left. Strings are immutable, and refitting on test breaks feature alignment."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m02",
+        "title": "Line count and vocabulary",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "with open('corpus.txt', 'r', encoding='utf-8') as f:",
+          "    line_count = sum(1 for _ in f)",
+          "    vocab = Counter()",
+          "    for line in f:",
+          "        vocab.update(line.lower().split())",
+          "print(line_count, len(vocab))"
+        ],
+        "bug_line_idx": 3,
+        "hint": "Track where the file iterator sits after line 2 finishes counting.",
+        "fix_explanation": "Line 2 already used up the file iterator, so this loop runs zero times and vocab stays empty. Add f.seek(0) before it, or count lines inside the same loop.",
+        "fixed_line": "    f.seek(0)\n    for line in f:"
+      }
+    },
+    {
+      "id": "m03",
+      "step_num": 3,
+      "week": "Week 3 (Sep 14)",
+      "part": "part1",
+      "title": "Linguistic Units",
+      "hook": "Whitespace splitting glues punctuation onto words, hides clitics inside single strings, and scatters inflections across separate types. How do we recover words, base forms, roles and names?",
+      "concepts": [
+        {
+          "id": "concept:tokenization",
+          "title": "Tokenization",
+          "source": "NLP Lec 4.1.pdf pp.7-12 | NLP Lec 2.1.pdf p.7",
+          "github_path": "02-NLTK/Lecture Code/1-Tokenize.py",
+          "hook": "str.split() on \"He wasn't at Monticello.\" returns ['He', \"wasn't\", 'at', 'Monticello.'], creating a duplicate entry with a glued period and hiding the negation.",
+          "mechanism": "A rule tokenizer splits punctuation off words and separates clitics, so \"wasn't\" becomes 'was' + \"n't\". Token order stays exactly as in the text.",
+          "formula_latex": "\\tau(\\text{\"wasn't.\"}) = (\\text{\"was\"},\\ \\text{\"n't\"},\\ \\text{\".\"}), \\qquad |\\tau(s)| \\ge |s.\\text{split()}|",
+          "legend": "tau(s): tokenizer output for string s. |·|: number of tokens.",
+          "example": "TreebankWordTokenizer gives ['He', 'was', \"n't\", 'at', 'Monticello', '.'], 6 tokens instead of 4, and 'Monticello' now matches its other mentions.",
+          "check_q": "Why does nltk.word_tokenize run sent_tokenize before the Treebank rules?",
+          "check_a": "Treebank splits only a period at the very end of the string, so inside a paragraph 'arrived.' would stay glued.",
+          "tradeoff": "BERT and GPT use subword tokenizers that never meet an unknown word. Rule tokenizers stay useful when you need linguistic words to count or tag.",
+          "sim": {
+            "type": "tokenization",
+            "inputs": "Presets: hook sentence vs \"Jefferson's home cost $2,000.\"",
+            "knobs": [
+              {
+                "key": "preset",
+                "kind": "choice",
+                "label": "Sentence",
+                "options": [
+                  "Monticello",
+                  "$2,000"
+                ],
+                "init": "$2,000"
+              },
+              {
+                "key": "mode",
+                "kind": "choice",
+                "label": "Mode",
+                "options": [
+                  "split",
+                  "Treebank"
+                ],
+                "init": "split"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:stem-lemma",
+          "title": "Stemming vs lemmatization",
+          "source": "NLP Lec 2.2 Syntax.pdf pp.30-33 | NLP Lec 4.1.pdf p.21 | NLP Q2P1.pdf p.2",
+          "github_path": "02-NLTK/Lecture Code/2-Stem_Lemma.py",
+          "hook": "After tokenizing, 'running', 'runs' and 'ran' remain three separate types alongside 'women' and 'woman', scattering counts across inflected forms.",
+          "mechanism": "A stemmer chops suffixes by rule and never checks a dictionary, so its output need not be a word. A lemmatizer looks the form up in WordNet, and the lookup depends on the part of speech you pass. NLTK's default is noun.",
+          "formula_latex": "\\text{lemma}(w, \\text{pos}):\\quad (\\text{distributing}, v) \\mapsto \\text{distribute}, \\qquad (\\text{distributing}, n) \\mapsto \\text{distributing}",
+          "legend": "w: surface form. pos: 'n' (default), 'v', 'a' or 'r'.",
+          "example": "Quiz 2 P1: 'women lying in ponds distributing'. With the default pos='n', 'women' becomes 'woman' and 'ponds' becomes 'pond', but the verbs stay unchanged. With pos='v', 'lying' becomes 'lie' and 'distributing' becomes 'distribute'.",
+          "check_q": "In a real sentence, how do you choose pos per word instead of hardcoding one?",
+          "check_a": "Tag the sentence first (3.5), then map Penn tag prefixes: NN to 'n', VB to 'v', JJ to 'a', RB to 'r'.",
+          "tradeoff": "Stemming needs no dictionary or tagger and runs faster. For bag-of-words features its non-words do not matter.",
+          "sim": {
+            "type": "stem_lemma",
+            "inputs": "Words: women, running, distributing, better, studies",
+            "knobs": [
+              {
+                "key": "pos",
+                "kind": "choice",
+                "label": "WordNet pos",
+                "options": [
+                  "n",
+                  "v",
+                  "a"
+                ],
+                "init": "a"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:edit-distance",
+          "title": "Edit distance",
+          "source": "NLP Syllabus.pdf p.4 | NLP HW3.pdf p.2",
+          "github_path": "02-NLTK/Lecture Code/3-Edit_Distance.py",
+          "hook": "A user types 'graffe'. No lemmatizer can fix it, because it is not a form of any word. We need a number for how close two strings are.",
+          "mechanism": "Count the fewest single-character insertions, deletions and substitutions that turn one string into the other. A table solves it: each cell reuses the answers for shorter prefixes, so nothing is computed twice.",
+          "formula_latex": "D_{i,j} = \\min\\big(D_{i-1,j} + 1,\\; D_{i,j-1} + 1,\\; D_{i-1,j-1} + c_{\\text{sub}}\\cdot\\mathbb{1}[a_i \\ne b_j]\\big), \\qquad D_{i,0} = i,\\; D_{0,j} = j",
+          "legend": "D_{i,j}: edits needed to turn the first i letters of a into the first j letters of b. c_sub: substitution cost, 1 in plain Levenshtein, 2 when a substitution counts as a delete plus an insert.",
+          "example": "'graffe' to 'giraffe' needs one insertion, the 'i' after 'g'. The bottom-right cell D[6,7] is 1.",
+          "check_q": "'giraffe' and 'gaffe' tie at distance 1 under both costs. What extra information picks the right one?",
+          "check_a": "How often each word occurs. Spelling correctors weight candidates by frequency, which needs a count table.",
+          "tradeoff": "The |a| x |b| table is slow on long strings. Character n-gram overlap (2.2) ranks candidates faster, but less exactly.",
+          "sim": {
+            "type": "edit_dp",
+            "inputs": "Typo: 'graffe'",
+            "knobs": [
+              {
+                "key": "cand",
+                "kind": "choice",
+                "label": "Candidate",
+                "options": [
+                  "giraffe",
+                  "gaffe",
+                  "graft"
+                ],
+                "init": "graft"
+              },
+              {
+                "key": "csub",
+                "kind": "choice",
+                "label": "c_sub",
+                "options": [
+                  1,
+                  2
+                ],
+                "init": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:conditional-counts",
+          "title": "Conditional counts",
+          "source": "NLP Lec 2.2 Syntax.pdf pp.19-24 | NLP Q2P2.pdf p.3",
+          "github_path": "02-NLTK/Lecture Code/4-FreqDist_CFD.py",
+          "hook": "Counting words alone ignores context. 'cat' is common overall, but what matters for prediction is how common it is right after 'the'.",
+          "mechanism": "Count (condition, word) pairs instead of words. NLTK's ConditionalFreqDist does this whether the condition is the previous word or a Brown genre. Dividing a pair count by its condition's count gives a conditional probability.",
+          "formula_latex": "\\hat P(w_t \\mid w_{t-1}) = \\frac{N(w_{t-1}, w_t)}{N(w_{t-1})}",
+          "legend": "N(w_{t-1}, w_t): times the pair occurs. N(w_{t-1}): times the conditioning word occurs.",
+          "example": "Corpus {'the cat sat', 'the cat ran', 'the dog ran'}: N('the') = 3 and N('the', 'cat') = 2, so P(cat | the) = 2/3 = 0.67.",
+          "check_q": "You read cfd['sports'] on a ConditionalFreqDist built without a 'sports' genre. Afterwards 'sports' appears in cfd.conditions(). Why?",
+          "check_a": "ConditionalFreqDist is a defaultdict, so reading a missing condition inserts an empty FreqDist.",
+          "tradeoff": "With little data, unigram counts are safer, because bigram counts give zero to every pair the training text happened to miss.",
+          "sim": {
+            "type": "cond_counts",
+            "inputs": "Corpus: {'the cat sat', 'the cat ran', 'the dog ran'}",
+            "knobs": [
+              {
+                "key": "sent",
+                "kind": "choice",
+                "label": "Score",
+                "options": [
+                  "the cat ran",
+                  "the dog ran",
+                  "the dog sat"
+                ],
+                "init": "the dog ran"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:pos-tagging",
+          "title": "Part-of-speech tagging",
+          "source": "NLP Lec 2.2 Syntax.pdf pp.34, 43, 53 | NLP Lec 2.1.pdf p.15",
+          "github_path": "02-NLTK/Lecture Code/5-POS_Tagging.py",
+          "hook": "'duck' is a noun in 'the duck swam' and a verb in 'Duck now!'. A dictionary lists both, so looking the word up alone cannot decide.",
+          "mechanism": "Score each tag on two things: how typical the word is for that tag, and how likely the tag is after the previous tag. The second is 3.4's pair counting, applied to tags. The tagger picks the highest-scoring sequence, so a later word can overturn an earlier guess.",
+          "formula_latex": "\\hat t_{1:T} = \\arg\\max_{t_{1:T}} \\prod_{i=1}^{T} P(w_i \\mid t_i)\\, P(t_i \\mid t_{i-1})",
+          "legend": "t_i: tag of word i. P(w_i | t_i): emission, how typical the word is for the tag. P(t_i | t_{i-1}): transition between consecutive tags.",
+          "example": "Illustrative numbers: P(duck | NOUN) = 0.0004, P(duck | VERB) = 0.0002, P(NOUN | DET) = 0.50, P(VERB | DET) = 0.005. After 'the', NOUN scores 0.50 x 0.0004 = 2.0e-4 and VERB scores 0.005 x 0.0002 = 1.0e-6, so NOUN wins with 99.5%.",
+          "check_q": "A tagger that commits to each tag left to right, never revisiting, mislabels 'Duck now'. Why?",
+          "check_a": "At 'Duck' NOUN still leads, and only 'now' reveals VERB. Viterbi keeps every partial path's score, so a later word can flip an earlier tag.",
+          "tradeoff": "Tagging each word with its most frequent tag already scores above 90% on English news. The sequence model earns its cost on ambiguous words.",
+          "sim": {
+            "type": "pos_hmm",
+            "inputs": "Emiss: N 0.0004, V 0.0002 · Trans: DET->N 0.50/V 0.005 · START->N 0.10/V 0.15 · N/V->ADV 0.01/0.10",
+            "knobs": [
+              {
+                "key": "ctx",
+                "kind": "choice",
+                "label": "Context",
+                "options": [
+                  "the duck",
+                  "Duck",
+                  "Duck now"
+                ],
+                "init": "Duck"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:dep-parsing",
+          "title": "Dependency parsing",
+          "source": "NLP Lec 2.2 Syntax.pdf pp.49-50 | NLP Lec 2.1.pdf p.38",
+          "github_path": "03-SpaCy/Lecture Code/2-Dependency.py",
+          "hook": "'The dog bit the man' and 'The man bit the dog' get identical tags: DET NOUN VERB DET NOUN. Tags cannot say who bit whom.",
+          "mechanism": "A dependency parser links every word to the one word it modifies, its head, with a labeled arrow. The main verb is the root. The subject and object are whatever hangs off the verb as nsubj and dobj.",
+          "formula_latex": "G = (V, E), \\qquad |V| = T, \\qquad |E| = T - 1, \\qquad \\text{indeg}(v) = 1 \\;\\; \\forall v \\ne \\text{ROOT}",
+          "legend": "V: the T tokens. E: head-to-dependent arcs. indeg(v): arcs pointing into v. One head per word is what makes the graph a tree.",
+          "example": "In 'The dog bit the man', 'bit' is ROOT, dog is nsubj of bit, man is dobj of bit, and each 'the' is det of its noun: 5 tokens, 4 arcs.",
+          "check_q": "In spaCy, how do you find the root in code without checking labels?",
+          "check_a": "The root is its own head, so token.head == token.",
+          "tradeoff": "For sentiment or topic labels, bag-of-words features usually match parse features at a fraction of the cost. Parse when roles matter.",
+          "sim": {
+            "type": "dep_parse",
+            "inputs": "Identical POS sequence: DET NOUN VERB DET NOUN",
+            "knobs": [
+              {
+                "key": "sent",
+                "kind": "choice",
+                "label": "Sentence",
+                "options": [
+                  "dog bit man",
+                  "man bit dog"
+                ],
+                "init": "man bit dog"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:regex-matcher",
+          "title": "Regex vs spaCy Matcher",
+          "source": "NLP Lec 2.2 Syntax.pdf pp.55-60, 71-88",
+          "github_path": "03-SpaCy/Lecture Code/4-Matcher.py",
+          "hook": "You want every 'buy something' phrase, such as 'bought a smartphone' and 'buying apps'. A regex sees only characters, so buy\\w* finds 'buying', misses 'bought', and cannot ask whether the next word is a noun.",
+          "mechanism": "spaCy's Matcher matches token attributes instead of characters, including the LEMMA from 3.2 and the POS from 3.5. Each dict in a pattern describes one token, and OP says how many times it may occur.",
+          "formula_latex": "\\texttt{re.findall}(p, s) \\subseteq \\Sigma^* \\qquad \\text{vs.} \\qquad \\texttt{Matcher}(\\text{Doc}) = \\{(i, j) : \\text{Doc}[i{:}j] \\models \\text{Spec}\\}",
+          "legend": "Sigma*: all character strings. Doc[i:j]: a token span. Spec: the list of attribute dicts. OP: '?' zero or one, '+' one or more, '*' zero or more.",
+          "example": "[{LEMMA: 'buy'}, {POS: 'DET', OP: '?'}, {POS: 'NOUN'}] matches 'bought a smartphone' with the determiner and 'buying apps' without it.",
+          "check_q": "For text = 'cat bat hat', what do re.match('at', text), re.search('at', text) and re.findall('at', text) return?",
+          "check_a": "None, because match is anchored at position 0. A match at index 1. ['at', 'at', 'at'].",
+          "tradeoff": "For phone numbers, dates and IDs, a regex is simpler and needs no model.",
+          "sim": {
+            "type": "regex_matcher",
+            "inputs": "Texts: 'I bought a smartphone' | 'Now buying apps'",
+            "knobs": [
+              {
+                "key": "pat",
+                "kind": "choice",
+                "label": "Pattern",
+                "options": [
+                  "regex",
+                  "Matcher (no OP)",
+                  "Matcher (OP '?')"
+                ],
+                "init": "Matcher (no OP)"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:ner-bio",
+          "title": "Named entities and BIO tags",
+          "source": "NLP Lec 2.1.pdf pp.17-18 | NLP Lec 2.2 Syntax.pdf p.51 | NLP HW4.pdf p.2",
+          "github_path": "03-SpaCy/Lecture Code/3-NER.py",
+          "hook": "In 'Apple is looking at buying U.K. startup for $1 billion', '$1 billion' is one entity spread over three tokens. Names cannot be listed in advance like Matcher patterns, and a per-token classifier still has to mark where each one starts and ends.",
+          "mechanism": "Tag every token B- (begins an entity), I- (continues the same entity) or O (outside), joined to a type such as PER, ORG, GPE or MONEY. A new B- always opens a new entity, even directly after another. Models lean heavily on capitalization and context to spot names.",
+          "formula_latex": "(\\text{Apple}, \\dots, \\text{U.K.}, \\dots, \\$, 1, \\text{billion}) \\mapsto (\\text{B-ORG}, \\dots, \\text{B-GPE}, \\dots, \\text{B-MONEY}, \\text{I-MONEY}, \\text{I-MONEY})",
+          "legend": "B-X: first token of an entity of type X. I-X: a later token of the same entity. O: not part of any entity.",
+          "example": "Decode left to right: B-ORG opens 'Apple', B-GPE opens 'U.K.', and B-MONEY plus two I-MONEY tokens form '$1 billion'. Three entities, eleven tokens.",
+          "check_q": "How many entities are in B-PER I-PER B-PER O B-ORG?",
+          "check_a": "Three. Two people, then one organization.",
+          "tradeoff": "For a fixed list of names, such as course codes or product SKUs, a gazetteer or a Matcher pattern is exact and needs no training.",
+          "sim": {
+            "type": "ner_bio",
+            "inputs": "Compare BIO vs IO tag decoding on adjacent vs spaced entities",
+            "knobs": [
+              {
+                "key": "scheme",
+                "kind": "choice",
+                "label": "Scheme",
+                "options": [
+                  "BIO",
+                  "IO"
+                ],
+                "init": "IO"
+              },
+              {
+                "key": "sent",
+                "kind": "choice",
+                "label": "Sentence",
+                "options": [
+                  "Apple/$1B",
+                  "Alice Bob"
+                ],
+                "init": "Alice Bob"
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Jurafsky & Martin SLP3 Ch. 2: Regular Expressions & Edit Distance",
+          "url": "https://web.stanford.edu/~jurafsky/slp3/2.pdf",
+          "kind": "Book"
+        },
+        {
+          "title": "spaCy 101: Linguistic Features & Matcher",
+          "url": "https://spacy.io/usage/spacy-101",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m03-1",
+          "prompt": "Which outputs are true? (Select all)",
+          "options": [
+            "Edit distance from 'intention' to 'execution' is 5 with c_sub = 1 and 8 with c_sub = 2.",
+            "WordNetLemmatizer().lemmatize('geese') returns 'goose'.",
+            "Porter stemming always returns a dictionary word.",
+            "re.search('at', 'cat bat hat') returns None."
+          ],
+          "correct": [
+            0,
+            1
+          ],
+          "explain": "Levenshtein distance is 5 (c_sub=1) and 8 (c_sub=2); default noun lemmatization maps 'geese' to 'goose'. Porter outputs non-words like 'distribut', and re.search finds 'at' at index 1."
+        },
+        {
+          "id": "q-m03-2",
+          "prompt": "Which statements hold? (Select all)",
+          "options": [
+            "A dependency tree over 12 tokens has 11 arcs.",
+            "In 3.5's toy model, raising P(VERB | START) from 0.15 to 0.25 makes 'Duck' alone a VERB.",
+            "B-PER B-PER marks one two-word name.",
+            "[{LEMMA: 'buy'}, {POS: 'NOUN', OP: '+'}] matches 'bought apps'."
+          ],
+          "correct": [
+            0,
+            1,
+            3
+          ],
+          "explain": "In B, VERB scores 0.25 x 0.0002 = 5e-5 against NOUN's 4e-5. In C, two B-PER tags mark two separate people."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m03",
+        "title": "Counting people in the news",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "import spacy",
+          "nlp = spacy.load('en_core_web_sm')",
+          "text = open('news.txt', encoding='utf-8').read().lower()",
+          "doc = nlp(text)",
+          "people = {e.text for e in doc.ents if e.label_ == 'PERSON'}",
+          "print(len(people))"
+        ],
+        "bug_line_idx": 2,
+        "hint": "Check what cue NER models lean on most when spotting proper names.",
+        "fix_explanation": "Lowercasing strips capitalization, one of the model's strongest cues for names, so far fewer PERSON entities come back and nothing errors.",
+        "fixed_line": "text = open('news.txt', encoding='utf-8').read()"
+      }
+    },
+    {
+      "id": "m04",
+      "step_num": 4,
+      "week": "Week 4 (Sep 21)",
+      "part": "part1",
+      "title": "Document Vectors",
+      "hook": "Classifiers multiply numbers, not strings. How does a document of any length become a fixed-width row, and what happens to words that mean the same thing?",
+      "concepts": [
+        {
+          "id": "concept:bow",
+          "title": "Bag of words",
+          "source": "NLP Lec 4.1.pdf pp.25-42 | NLP Lec 2.2 Syntax.pdf p.61",
+          "github_path": "04-BOW/Lecture Code/1-CountVectorizer.py",
+          "hook": "'dog bites man' and 'dog eats meat' differ in words while other texts differ in length, yet classifiers require fixed-width numeric rows.",
+          "mechanism": "Fix one column per vocabulary word and count how often each word appears in each document. Word order is discarded. Compare rows by the angle between them, so a document repeated twice points the same way as the original.",
+          "formula_latex": "X \\in \\mathbb{N}^{D \\times |V|}, \\qquad X_{d,j} = \\text{count}(v_j \\in d), \\qquad \\cos(a, b) = \\frac{a \\cdot b}{\\lVert a \\rVert_2 \\, \\lVert b \\rVert_2}",
+          "legend": "D: documents. |V|: vocabulary size. v_j: the word of column j. Dividing by both norms is what removes document length from the comparison.",
+          "example": "Vocabulary [bites, dog, eats, man, meat]. 'dog bites man' = (1, 1, 0, 1, 0) and 'dog eats meat' = (0, 1, 1, 0, 1). They share only 'dog', so cos = 1/(√3 * √3) = 0.33.",
+          "check_q": "The vocabulary has 50,000 words and a review uses about 120 distinct ones. What share of its row is zero, and why does scikit-learn return a sparse matrix?",
+          "check_a": "1 - 120/50,000, about 99.8%. Storing only the nonzero entries saves that memory.",
+          "tradeoff": "For topic classification, where order rarely matters, unigram counts with a linear model are a strong baseline.",
+          "sim": {
+            "type": "bow_rows",
+            "inputs": "d1 'dog bites man' · d2 'man bites dog' · d3 'dog eats meat' · d4 'dog bites man' x2",
+            "knobs": [
+              {
+                "key": "pair",
+                "kind": "choice",
+                "label": "Compare d1 vs",
+                "options": [
+                  "d2",
+                  "d3",
+                  "d4"
+                ],
+                "init": "d2"
+              },
+              {
+                "key": "ng",
+                "kind": "choice",
+                "label": "n-grams",
+                "options": [
+                  "(1,1)",
+                  "(1,2)"
+                ],
+                "init": "(1,1)"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:tfidf",
+          "title": "TF-IDF",
+          "source": "NLP Lec 4.1.pdf pp.44-54 | NLP Q3P1.pdf p.2 | NLP Q3P2.pdf p.3",
+          "github_path": "04-BOW/Lecture Code/2-TfidfVectorizer.py",
+          "hook": "In one review, 'the' appears 20 times and 'kite' 5 times. Raw counts call 'the' four times more important, even though every document contains it.",
+          "mechanism": "Multiply each count by how rare the word is across documents. A word in every document gets weight near zero, a word in one document gets the most. IDF is learned from whatever you fit on, so fit on the training split only and reuse it everywhere else.",
+          "formula_latex": "\\text{TF}_{\\text{lec}}(t,d) = \\frac{\\text{count}(t,d)}{|d|}, \\qquad \\text{IDF}_{\\text{lec}}(t) = \\ln\\frac{D}{\\text{df}(t)}, \\qquad \\text{IDF}_{\\text{sk}}(t) = \\ln\\frac{1 + D}{1 + \\text{df}(t)} + 1",
+          "legend": "D: documents in the corpus. df(t): documents containing t at least once. |d|: tokens in d. scikit-learn instead uses the raw count as TF and then scales each row to unit length. Its +1 terms prevent division by zero and keep every IDF at 1 or more.",
+          "example": "Quiz 3 P1 setup: D = 4, 'the' is in all 4 documents, 'kite' in 1, and the review has 100 tokens. Lecture: 'the' = 0.20 x ln(4/4) = 0 and 'kite' = 0.05 x ln 4 = 0.069. scikit-learn before normalization: 'the' = 20 x 1 = 20 and 'kite' = 5 x (ln 2.5 + 1) = 9.58. The smoothed version still ranks 'the' first.",
+          "check_q": "'kite' occurs 5 times, all inside one of the 4 documents. Why is its IDF ln(4/1) and not ln(4/5)?",
+          "check_a": "df counts documents that contain the word, not occurrences. Five hits in one document is df = 1.",
+          "tradeoff": "In very short texts, most words appear once per document anyway, so binary features often work as well.",
+          "sim": {
+            "type": "tfidf_cmp",
+            "inputs": "Review (100 tok): 'the'=20 (df=D) · 'kite'=5 (df=1)",
+            "knobs": [
+              {
+                "key": "D",
+                "kind": "choice",
+                "label": "Corpus size D",
+                "options": [
+                  4,
+                  10,
+                  40,
+                  100
+                ],
+                "init": 10
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:svd",
+          "title": "Singular value decomposition",
+          "source": "NLP Lec 4.2.pdf pp.7-18",
+          "github_path": "04-BOW/Lecture Code/3-SVD_LSA.py",
+          "hook": "A TF-IDF matrix has one column per word, is almost all zeros, and puts synonyms in unrelated columns. Eigenvectors could compress it, but Av = lambda v needs a square matrix and X is D x |V|.",
+          "mechanism": "SVD factors any matrix into document directions, strengths and word directions, sorted strongest first. Keeping the top k strengths keeps the dominant co-occurrence patterns and drops the rest.",
+          "formula_latex": "X = U \\Sigma V^{\\top}, \\qquad X X^{\\top} u_i = \\sigma_i^2 u_i, \\qquad \\sigma_1 \\ge \\sigma_2 \\ge \\dots \\ge 0, \\qquad \\text{retained}(k) = \\frac{\\sum_{i \\le k} \\sigma_i^2}{\\sum_i \\sigma_i^2}",
+          "legend": "U (D x r): document directions. Sigma: diagonal of singular values sigma_i. V^T (r x |V|): word directions. Each sigma_i^2 is an eigenvalue of the square matrix XX^T, which is how SVD gets around the squareness problem.",
+          "example": "For the symmetric A = [[2, 1], [1, 2]], det(A - lambda I) = (2 - lambda)^2 - 1 = 0 gives lambda = 3 along (1, 1)/√2 and lambda = 1 along (1, -1)/√2. Because A is symmetric with positive eigenvalues, its singular values are the same 3 and 1.",
+          "check_q": "TruncatedSVD on text skips the mean-centering that PCA performs. Why?",
+          "check_a": "Subtracting a mean from every entry turns a sparse matrix of mostly zeros into a dense one that may not fit in memory.",
+          "tradeoff": "With a small vocabulary and long documents, the TF-IDF matrix is already compact and easier to interpret than latent axes.",
+          "sim": {
+            "type": "svd_spectrum",
+            "inputs": "4.4's 5 x 11 count matrix · sigma = [2.24, 2.10, 1.73, 1.26, 1.00]",
+            "knobs": [
+              {
+                "key": "k",
+                "kind": "range",
+                "label": "Rank k",
+                "min": 1,
+                "max": 5,
+                "step": 1,
+                "init": 3
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:lsa",
+          "title": "Latent semantic analysis",
+          "source": "NLP Lec 4.2.pdf pp.21-29 | 17-Genism_Textblob/02-gensim_corpora_vectorspaces.py",
+          "github_path": "17-Genism_Textblob/Lecture Code/02-gensim_corpora_vectorspaces.py",
+          "hook": "Query: 'machine learning'. Document d3, 'python java programming', is in the same field but shares no word with the query, so their cosine is exactly 0.",
+          "mechanism": "Project documents and the query onto 4.3's top-k word directions. Words that co-occur end up on the same axis, so documents linked through a chain of shared words land close together.",
+          "formula_latex": "z_d = x_d V_k \\in \\mathbb{R}^k, \\qquad \\lVert X - X_k \\rVert_F^2 = \\sum_{i = k+1}^{r} \\sigma_i^2",
+          "legend": "x_d: a document's row. V_k: the first k word directions. z_d: its k-number summary. X_k = U_k Sigma_k V_k^T, the best rank-k approximation. The right-hand sum is the variance thrown away.",
+          "example": "Corpus: d1 'machine learning data', d2 'data science python', d3 'python java programming', d4 'family dinner kids', d5 'kids family holiday'. 'data' links d1 to d2 and 'python' links d2 to d3, so the chain query, d1, d2, d3 exists even though the query and d3 share nothing.",
+          "check_q": "Can LSA tell 'dog bites man' from 'man bites dog'?",
+          "check_a": "No. It starts from the bag-of-words matrix, which already discarded order.",
+          "tradeoff": "When exact terms matter, as in legal or patent search, plain TF-IDF is safer than latent axes.",
+          "sim": {
+            "type": "lsa_cos",
+            "inputs": "Query: 'machine learning' vs d1..d3 (tech chain) & d4..d5 (family)",
+            "knobs": [
+              {
+                "key": "k",
+                "kind": "choice",
+                "label": "Rank k",
+                "options": [
+                  1,
+                  2,
+                  3,
+                  5
+                ],
+                "init": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:lda",
+          "title": "Latent Dirichlet allocation",
+          "source": "NLP Lec 4.2.pdf pp.31-40 | 17-Genism_Textblob/03-gensim_classical_model.py",
+          "github_path": "17-Genism_Textblob/Lecture Code/03-gensim_classical_model.py",
+          "hook": "LSA coordinates can be negative, so you cannot read d2 as '70% tech, 30% family'; instead we want simplex topic proportions summing to 1.",
+          "mechanism": "Imagine each document was written by choosing a topic mix, then drawing each word from one topic's word list. Gibbs sampling runs that story backwards: it reassigns one word's topic at a time, favoring topics already common in the document and topics that already produce that word.",
+          "formula_latex": "P(z_i = k \\mid z_{-i}, w) \\;\\propto\\; \\big(n_{d,k}^{(-i)} + \\alpha\\big) \\cdot \\frac{n_{k,w_i}^{(-i)} + \\beta}{\\sum_{v=1}^{V} n_{k,v}^{(-i)} + V\\beta}",
+          "legend": "n_{d,k}: words of document d currently in topic k, not counting word i. n_{k,w}: times topic k produced word w. alpha and beta: priors that keep unseen document-topic and topic-word pairs above zero. V: vocabulary size.",
+          "example": "Lec 4.2 p.38: 'bank money dog cat money' with topics A A B B and the last word unassigned, alpha = beta = 1, V = 4. A scores (2 + 1) x (1 + 1)/(2 + 4) = 1.0. B scores (2 + 1) x (0 + 1)/(2 + 4) = 0.5. So P(A) = 66.7%, two to one.",
+          "check_q": "When would changing alpha alter this sample?",
+          "check_a": "When the document's own topic counts differ, for example A A A B. Then the factors are (3 + alpha) and (1 + alpha), and a larger alpha shrinks the gap.",
+          "tradeoff": "LDA's topics are unsupervised and need not match your labels. If you have labels, a classifier from Stage 5 uses them directly.",
+          "sim": {
+            "type": "lda_gibbs",
+            "inputs": "'bank money dog cat money' (A,A,B,B,?) · V = 4 · doc counts tied 2:2 so alpha cancels",
+            "knobs": [
+              {
+                "key": "beta",
+                "kind": "choice",
+                "label": "Word prior beta",
+                "options": [
+                  0.01,
+                  0.1,
+                  1,
+                  5
+                ],
+                "init": 0.1
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Jurafsky & Martin SLP3 Ch. 6: Vector Semantics",
+          "url": "https://web.stanford.edu/~jurafsky/slp3/6.pdf",
+          "kind": "Book"
+        },
+        {
+          "title": "scikit-learn Text Feature Extraction Guide",
+          "url": "https://scikit-learn.org/stable/modules/feature_extraction.html#text-feature-extraction",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m04-1",
+          "prompt": "D = 10 documents, and 'drone' occurs 7 times inside 2 of them. Which are true? (Select all)",
+          "options": [
+            "Lecture IDF('drone') = ln(10/2) = 1.61.",
+            "Lecture IDF('drone') = ln(10/7) = 0.36.",
+            "scikit-learn IDF('drone') = ln(11/3) + 1 = 2.30.",
+            "A document's cosine with itself repeated twice is 0.5."
+          ],
+          "correct": [
+            0,
+            2
+          ],
+          "explain": "df counts documents (2), not occurrences (7). Cosine is scale-invariant, so a doubled unigram document has cosine 1.0 with the original."
+        },
+        {
+          "id": "q-m04-2",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "With sigma = (4, 2, 1, 1), keeping k = 1 retains 16/22 = 72.7% of the squared Frobenius norm.",
+            "LDA gives each document a probability distribution over topics.",
+            "LSA coordinates are always non-negative.",
+            "Raising k to full rank makes LSA better at matching synonyms."
+          ],
+          "correct": [
+            0,
+            1
+          ],
+          "explain": "Sum of squared singular values is 16+4+1+1 = 22. LSA coordinates can be negative, and full rank reverts to literal word matching."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m04",
+        "title": "Validation scores",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "from sklearn.feature_extraction.text import TfidfVectorizer",
+          "from sklearn.model_selection import train_test_split",
+          "vec = TfidfVectorizer(ngram_range=(1, 2))",
+          "X_all = vec.fit_transform(df['Text'])",
+          "X_tr, X_val, y_tr, y_val = train_test_split(X_all, df['Label'], test_size=0.2)",
+          "clf.fit(X_tr, y_tr)"
+        ],
+        "bug_line_idx": 3,
+        "hint": "Check which rows shape the vocabulary and IDF weights before the split.",
+        "fix_explanation": "Fitting on every row lets validation documents shape the vocabulary and the IDF weights, so validation scores come out optimistic. Split the raw text first, fit on the training text, and only transform the validation text.",
+        "fixed_line": "txt_tr, txt_val, y_tr, y_val = train_test_split(df['Text'], df['Label'], test_size=0.2)\nX_tr = vec.fit_transform(txt_tr); X_val = vec.transform(txt_val)"
+      }
+    },
+    {
+      "id": "m05",
+      "step_num": 5,
+      "week": "Week 5 (Sep 28)",
+      "part": "part1",
+      "title": "Classifiers & Metrics",
+      "hook": "Given numeric feature matrices, how do we map rows to class decisions, survive unseen tokens, grade ordinal 1 to 5 errors, and attribute predictions to individual words?",
+      "concepts": [
+        {
+          "id": "concept:naive-bayes",
+          "title": "Naive Bayes",
+          "source": "NLP Lec 2.1.pdf p.50 | NLP Q2P2.pdf p.3",
+          "github_path": "05-Classical_Models/Class Ex/Class-Ex-Lecture5.py",
+          "hook": "Counting how often 'refund' appears in spam is easy: that is P(word | spam). A filter needs the reverse, P(spam | email).",
+          "mechanism": "Bayes' rule flips the direction. Multiply each class's prior by the probability of every word under that class, and pick the larger product. 'Naive' means words count as independent once the class is known. Summing logs instead of multiplying keeps long emails from underflowing to 0.",
+          "formula_latex": "\\hat y = \\arg\\max_{y \\in \\mathcal{Y}} \\Big[\\ln P(y) + \\sum_{t=1}^{T} \\ln P(w_t \\mid y)\\Big]",
+          "legend": "P(y): share of training emails in class y. P(w_t | y): how often token w_t appears in class y. ln: turns a product of tiny numbers into a sum a float can hold.",
+          "example": "Email 'refund now'. P(refund | spam) = 0.05, P(now | spam) = 0.04, P(refund | ham) = 0.01, P(now | ham) = 0.02, priors 0.5 each. Spam scores ln 0.5 + ln 0.05 + ln 0.04 = -6.91. Ham scores ln 0.5 + ln 0.01 + ln 0.02 = -9.21. Spam wins with P(spam | email) = 0.909.",
+          "check_q": "Why does the decision flip at a prior near 1/11?",
+          "check_a": "The two words multiply the odds by (0.05 x 0.04)/(0.01 x 0.02) = 10. Spam wins only while prior odds exceed 1/10, that is P(spam) > 1/11.",
+          "tradeoff": "With very few training examples, Naive Bayes often beats discriminative models, because it only needs counts.",
+          "sim": {
+            "type": "nb_prior",
+            "inputs": "Email 'refund now' · spam (0.05, 0.04) · ham (0.01, 0.02)",
+            "knobs": [
+              {
+                "key": "prior",
+                "kind": "choice",
+                "label": "P(spam)",
+                "options": [
+                  0.5,
+                  0.2,
+                  0.0909,
+                  0.05
+                ],
+                "init": 0.2
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:laplace-smoothing",
+          "title": "Laplace smoothing",
+          "source": "NLP Q2P2.pdf p.2 | 05-Classical_Models/Class-Ex-Lecture5.py",
+          "github_path": "05-Classical_Models/Class Ex/Class-Ex-Lecture5.py",
+          "hook": "When a spam message carries an unseen word 'invoice', P(invoice | spam) = 0 and ln 0 = -inf vetoes every other spam cue, mirroring Card 3.4's 'the dog sat' zero.",
+          "mechanism": "Pretend every vocabulary word was seen alpha extra times in every class. Nothing is zero any more, and the probabilities still sum to 1 because the denominator grows by alpha for each of the |V| words.",
+          "formula_latex": "\\hat P_{\\alpha}(w \\mid y) = \\frac{N(w, y) + \\alpha}{\\sum_{v \\in V} N(v, y) + \\alpha\\,|V|}",
+          "legend": "N(w, y): count of w in class y. alpha: pseudocount, with alpha = 1 called Laplace. |V|: vocabulary size. alpha|V| is the sum of all pseudocounts added on top.",
+          "example": "A class with 20 words in total, |V| = 100, alpha = 1. An unseen word gets (0 + 1)/(20 + 100) = 0.0083. A word seen 5 times gets 6/120 = 0.05.",
+          "check_q": "As alpha grows without bound, what does every word's probability approach?",
+          "check_a": "1/|V| = 0.01. A huge alpha drowns the data in a uniform guess.",
+          "tradeoff": "When test words are nearly always seen in training, a small alpha such as 0.1 keeps more of the data's signal than alpha = 1.",
+          "sim": {
+            "type": "laplace_alpha",
+            "inputs": "Class total = 20 words · |V| = 100",
+            "knobs": [
+              {
+                "key": "alpha",
+                "kind": "choice",
+                "label": "Pseudocount alpha",
+                "options": [
+                  0,
+                  0.1,
+                  1,
+                  10
+                ],
+                "init": 0.1
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:logreg-svm",
+          "title": "Logistic regression and linear SVM",
+          "source": "Chapter_1_Classical_NLP_Cornell.md | 05-Classical_Models/Class-Ex-Lecture5.py",
+          "github_path": "05-Classical_Models/Class Ex/Class-Ex-Lecture5.py",
+          "hook": "'New' and 'York' almost always appear together. Naive Bayes multiplies both in as independent evidence, counts the same fact twice and becomes overconfident.",
+          "mechanism": "Logistic regression learns one weight per feature by fitting P(y | x) directly. When two features always co-occur, the fit splits the weight between them instead of doubling it. A linear SVM learns the same kind of weights by maximizing the margin, and its scores are not probabilities.",
+          "formula_latex": "P(y = 1 \\mid x) = \\sigma(z) = \\frac{1}{1 + e^{-z}}, \\qquad z = w^{\\top} x + b",
+          "legend": "z: log-odds, the signed distance from the boundary at z = 0. w_j: weight of feature j. b: bias. sigma: squashes z into (0, 1).",
+          "example": "100 documents, 50 positive. 'york' appears in 40 positive and 10 negative ones. Logistic regression learns w = 2.77 and b = -1.39, so a document with 'york' has z = 1.39 and P(positive) = 0.80. Naive Bayes gives the same 0.80 here.",
+          "check_q": "LinearSVC.decision_function returns 2.3 for a review. Is that a probability, and how do you get one?",
+          "check_a": "No, it is a signed margin. Wrap the SVM in CalibratedClassifierCV, or use logistic regression.",
+          "tradeoff": "On tiny datasets, Naive Bayes's independence assumption acts like regularization and can win.",
+          "sim": {
+            "type": "logreg_dup",
+            "inputs": "100 docs (50 pos) · 'york' in 40 pos, 10 neg · b = -1.39",
+            "knobs": [
+              {
+                "key": "dup",
+                "kind": "toggle",
+                "label": "Add duplicate 'new'",
+                "init": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:qwk-macrof1",
+          "title": "Quadratic weighted kappa and macro-F1",
+          "source": "Exam1_description.pdf p.3 | NLP Lec 2.1.pdf p.42",
+          "github_path": "05-Classical_Models/Class Ex/Class-Ex-Lecture5.py",
+          "hook": "Exam 1's labels run from 1 to 5 and are imbalanced. Accuracy treats predicting 4 for a true 5 the same as predicting 1, and a model that always says the majority class still looks decent.",
+          "mechanism": "Macro-F1 averages F1 over classes with equal weight, so a neglected minority class drags it down. Quadratic weighted kappa compares the confusion matrix with chance and charges each mistake by its squared distance. Exam 1 averages the two.",
+          "formula_latex": "\\kappa_w = 1 - \\frac{\\sum_{i,j} w_{ij} O_{ij}}{\\sum_{i,j} w_{ij} E_{ij}}, \\quad w_{ij} = \\frac{(i - j)^2}{(K - 1)^2}, \\quad \\text{F1}_c = \\frac{2 P_c R_c}{P_c + R_c}, \\quad \\text{Score} = \\tfrac{1}{2}\\big(\\kappa_w + \\text{macro-F1}\\big)",
+          "legend": "O_ij: observed count of true i predicted as j. E_ij: count expected by chance from the row and column totals. w_ij: squared-distance penalty. K: number of classes. P_c, R_c: precision and recall of class c.",
+          "example": "100 reviews with 5, 10, 20, 25 and 40 per class. Always predicting 5 gives accuracy 0.40, macro-F1 0.114 and QWK 0.",
+          "check_q": "With K = 5, how much more does predicting 1 for a true 5 cost than predicting 4?",
+          "check_a": "16 times, since the weights are 4^2/16 and 1^2/16.",
+          "tradeoff": "For unordered labels such as news topics, distance between classes means nothing, so use macro-F1 alone.",
+          "sim": {
+            "type": "qwk_dist",
+            "inputs": "20 reviews (4/class) · 16 right · 4 mistakes (two 1s, two 5s) off by d",
+            "knobs": [
+              {
+                "key": "d",
+                "kind": "choice",
+                "label": "Error distance d",
+                "options": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "init": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:shap-lime",
+          "title": "SHAP and LIME",
+          "source": "10-Explainability/Class-Ex-Explainability.py | NLP Syllabus.pdf p.5",
+          "github_path": "10-Explainability/Class Ex/Class-Ex-Explainability.py",
+          "hook": "Your classifier labels 'not approved' negative, yet a static global weight table cannot isolate whether 'not' or another token drove this specific review.",
+          "mechanism": "SHAP splits one prediction into additive credits, one per feature, measured from the model's average output. For a linear model each credit is the weight times how far the feature sits from its average. LIME instead perturbs the text and fits a small local linear model. Both explain the model, not the world.",
+          "formula_latex": "f(x) = \\phi_0 + \\sum_{j=1}^{M} \\phi_j, \\qquad \\text{linear model: } \\phi_j = w_j \\big(x_j - \\mathbb{E}[x_j]\\big)",
+          "legend": "phi_0: average model output (logit). phi_j: credit of feature j for this input. w_j: weight. E[x_j]: how often feature j is present on average. Measuring from the average is why the credits add up exactly to f(x) - phi_0.",
+          "example": "w_not = -1.8 with E = 0.14, w_approved = 0.9 with E = 0.20, phi_0 = 0.20. For 'not approved': phi_not = -1.8 x 0.86 = -1.55 and phi_approved = 0.9 x 0.80 = 0.72. f = 0.20 - 1.55 + 0.72 = -0.63, so P(positive) = 0.348.",
+          "check_q": "A word with weight +5.0 that appears in 2% of documents is absent from this review. Does it get credit?",
+          "check_a": "Yes, 5.0 x (0 - 0.02) = -0.10. Absence is evidence relative to the average review.",
+          "tradeoff": "For a linear model you can compute exact credits from weights and means. SHAP's sampling machinery pays off for nonlinear models.",
+          "sim": {
+            "type": "shap_not",
+            "inputs": "phi_0 = 0.20 · w_not = -1.8 (E=0.14) · w_approved = 0.9 (E=0.20)",
+            "knobs": [
+              {
+                "key": "has_not",
+                "kind": "choice",
+                "label": "'not' token",
+                "options": [
+                  "present",
+                  "absent"
+                ],
+                "init": "absent"
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Jurafsky & Martin SLP3 Ch. 4: Naive Bayes & Sentiment",
+          "url": "https://web.stanford.edu/~jurafsky/slp3/4.pdf",
+          "kind": "Book"
+        },
+        {
+          "title": "SHAP Documentation: Linear & Text Explainers",
+          "url": "https://shap.readthedocs.io/en/latest/",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m05-1",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "Summing log-probabilities avoids floating-point underflow on long documents.",
+            "With alpha = 1, |V| = 50 and a class of 30 words, an unseen word gets probability 1/80.",
+            "Under QWK with K = 5, an off-by-2 error costs 4 times an off-by-1 error.",
+            "LinearSVC.decision_function returns calibrated probabilities."
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ],
+          "explain": "A, B, and C hold directly from the definitions. LinearSVC returns signed margins, not probabilities."
+        },
+        {
+          "id": "q-m05-2",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "Removing default stopwords can flip negative reviews to positive.",
+            "SHAP credits explain the model's output, not real-world causes.",
+            "Adding more features always raises held-out macro-F1.",
+            "If two features always co-occur, Naive Bayes counts their evidence twice."
+          ],
+          "correct": [
+            0,
+            1,
+            3
+          ],
+          "explain": "Default stopword lists include 'not'. Adding noisy features can overfit and hurt held-out macro-F1."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m05",
+        "title": "Smoothed word probability",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "def cond_prob(word_count, class_total_words, vocab_size, alpha=1.0):",
+          "    numerator = word_count + alpha",
+          "    denominator = class_total_words + alpha",
+          "    return numerator / denominator",
+          "# Must satisfy sum over the vocabulary of cond_prob(w) == 1.0"
+        ],
+        "bug_line_idx": 2,
+        "hint": "Sum numerator over all vocab_size words and compare with the denominator.",
+        "fix_explanation": "The denominator adds alpha once instead of alpha * vocab_size, so the probabilities sum to more than 1 and nothing raises.",
+        "fixed_line": "    denominator = class_total_words + alpha * vocab_size"
+      }
+    },
+    {
+      "id": "m06",
+      "step_num": 6,
+      "week": "Week 7 (Oct 19)",
+      "part": "part2",
+      "title": "Neural Nets & Embeddings",
+      "hook": "A linear model adds up word weights, so it cannot make the effect of 'good' flip when 'not' is present. How do hidden layers learn interactions like that, and how do we train them?",
+      "concepts": [
+        {
+          "id": "concept:mlp-nonlinearity",
+          "title": "MLP depth and ReLU bends",
+          "source": "NLP Lec 6.1.pdf pp.2-9 | Class_Exercises 6.ipynb",
+          "github_path": "06-Intro_NN/Class Ex/Class-Ex-Lecture6.py",
+          "hook": "XOR outputs 1 when exactly one input is on. No single weighted sum separates (0,1) and (1,0) from (0,0) and (1,1), and stacking more matrices does not help, because a product of matrices is still one matrix.",
+          "mechanism": "Put a nonlinear function between layers. Each hidden neuron bends the input space at its threshold, and the next layer combines the bent pieces. For XOR: 'at least one on' minus twice 'both on'.",
+          "formula_latex": "a^0 = p, \\qquad n^m = W^m a^{m-1} + b^m, \\qquad a^m = f^m(n^m), \\qquad W^m \\in \\mathbb{R}^{S^m \\times S^{m-1}}",
+          "legend": "p: input column (R x 1). W^m: weights of layer m, one row per neuron. n^m: net input. f^m: activation such as ReLU. S^m: neurons in layer m, which fixes W^m's shape.",
+          "example": "h1 = ReLU(x1 + x2), h2 = ReLU(x1 + x2 - 1), y = h1 - 2*h2. The inputs (0,0), (0,1), (1,0), (1,1) give 0, 1, 1, 0, which is XOR.",
+          "check_q": "A layer maps 64 inputs to 10 outputs. How many trainable parameters does it have?",
+          "check_a": "64 x 10 weights plus 10 biases, 650.",
+          "tradeoff": "If your features already encode the interaction, such as TF-IDF bigrams containing 'not good', a linear model often matches an MLP and trains faster.",
+          "sim": {
+            "type": "xor_relu",
+            "inputs": "h1 = f(x1 + x2) · h2 = f(x1 + x2 - 1) · y = h1 - 2*h2",
+            "knobs": [
+              {
+                "key": "relu",
+                "kind": "toggle",
+                "label": "ReLU activation",
+                "init": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:backprop",
+          "title": "Backpropagation",
+          "source": "NLP Lec 6.1.pdf p.10 | Class_Exercises 6.ipynb",
+          "github_path": "06-Intro_NN/Class Ex/Class-Ex-Lecture6.py",
+          "hook": "The output is wrong. Which first-layer weights caused it? The error is only measured at the end, yet every layer needs its own gradient.",
+          "mechanism": "Work backwards with the chain rule. A layer's sensitivity is the next layer's sensitivity, carried back through the transposed weights and scaled by the local slope of the activation. Each weight then moves against its sensitivity times its input.",
+          "formula_latex": "s^M = -2\\,\\dot F^M(n^M)\\,(t - a), \\qquad s^m = \\dot F^m(n^m)\\,(W^{m+1})^{\\top} s^{m+1}, \\qquad W^m \\leftarrow W^m - \\alpha\\, s^m (a^{m-1})^{\\top}",
+          "legend": "s^m: sensitivity dL/dn^m for squared error L = (t - a)^2. F_dot^m: diagonal matrix of activation slopes f'(n). t: target. alpha: learning rate. The transposed weights send blame back along the same connections the signal used.",
+          "example": "p = 1, w1 = 0.5 into a sigmoid neuron, w2 = 1.0 into a linear output, t = 1, alpha = 0.2, biases 0. Forward: a1 = sigma(0.5) = 0.6225 = a2, error 0.3775. Backward: s2 = -2 x 0.3775 = -0.755 and s1 = 0.6225 x 0.3775 x 1.0 x (-0.755) = -0.177. Updates: w2 becomes 1.094 and w1 becomes 0.535.",
+          "check_q": "A ReLU neuron receives n < 0 on every training example. What happens to its weights?",
+          "check_a": "Its slope is 0 everywhere, so its sensitivity is 0 and its weights never change. It is a dead neuron.",
+          "tradeoff": "In shallow networks, sigmoid or tanh hidden layers train fine. The shrinking factor only bites with depth, or with time steps in Stage 7.",
+          "sim": {
+            "type": "backprop_chain",
+            "inputs": "L-layer chain · all w = 1 · pre-activation = 0 (sigmoid peak slope 0.25)",
+            "knobs": [
+              {
+                "key": "L",
+                "kind": "choice",
+                "label": "Depth L",
+                "options": [
+                  2,
+                  3,
+                  5,
+                  10
+                ],
+                "init": 5
+              },
+              {
+                "key": "act",
+                "kind": "choice",
+                "label": "Activation",
+                "options": [
+                  "sigmoid",
+                  "ReLU"
+                ],
+                "init": "sigmoid"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:autograd",
+          "title": "PyTorch autograd",
+          "source": "NLP Lec 6.2.pdf pp.6-19",
+          "github_path": "07-Intro_PyTorch/Lecture Code/1-Autograd.py",
+          "hook": "Deriving 6.2's sensitivities by hand for millions of weights is impossible. PyTorch does it for you, with one default that silently ruins training.",
+          "mechanism": "PyTorch records every operation as you compute. loss.backward() walks that record backwards and adds each gradient into param.grad. It adds instead of overwriting, so you must clear the buffers before every backward pass.",
+          "formula_latex": "\\theta.\\text{grad} \\;\\leftarrow\\; \\theta.\\text{grad} + \\frac{\\partial L_k}{\\partial \\theta} \\quad \\text{on every backward()}, \\qquad \\text{order: zero\\_grad} \\rightarrow \\text{backward} \\rightarrow \\text{step}",
+          "legend": "theta: a parameter tensor. L_k: loss of batch k.",
+          "example": "Batch 1's gradient is 0.45 and batch 2's true gradient is -0.30. Without zero_grad, batch 2's buffer holds 0.45 - 0.30 = +0.15, so the update pushes the weight the wrong way.",
+          "check_q": "Why wrap validation in torch.no_grad() as well as calling model.eval()?",
+          "check_a": "eval() changes layer behavior, turning dropout off and making batch norm use running statistics. no_grad() stops recording operations, which saves memory and time. They do different jobs.",
+          "tradeoff": "Accumulating on purpose is useful: summing gradients over 4 small batches before one step imitates a 4x larger batch when GPU memory is short.",
+          "sim": {
+            "type": "grad_accum",
+            "inputs": "True batch grads: b1 = +0.45 · b2 = -0.30 · b3 = +0.20",
+            "knobs": [
+              {
+                "key": "zero",
+                "kind": "toggle",
+                "label": "zero_grad()",
+                "init": false
+              },
+              {
+                "key": "batch",
+                "kind": "choice",
+                "label": "Batch",
+                "options": [
+                  1,
+                  2,
+                  3
+                ],
+                "init": 3
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:ce-logits",
+          "title": "CrossEntropyLoss takes raw logits",
+          "source": "NLP Lec 6.2.pdf pp.18-28",
+          "github_path": "07-Intro_PyTorch/Class Ex/Class-Ex-Lecture7.py",
+          "hook": "A classifier ends in nn.Linear(64, C). Adding nn.Softmax before nn.CrossEntropyLoss looks natural, yet the loss stalls and accuracy plateaus.",
+          "mechanism": "nn.CrossEntropyLoss already applies a numerically stable log-softmax. Feeding it probabilities applies softmax twice. The second pass squeezes values that lie in [0, 1] into a narrow band, so the loss hits a floor and gradients shrink.",
+          "formula_latex": "L_{\\text{CE}}(z, y) = -\\ln \\frac{e^{z_y}}{\\sum_{c=1}^{C} e^{z_c}} = -z_y + m + \\ln \\sum_{c=1}^{C} e^{z_c - m}, \\qquad m = \\max_c z_c",
+          "legend": "z (B x C): raw scores, the logits. y (B,): integer class index of dtype long. m: subtracting the maximum keeps e^z from overflowing.",
+          "example": "z = [4.0, 0.0], true class 0. Correct: softmax gives 0.982 and the loss is 0.018. Double softmax: softmax([0.982, 0.018]) gives 0.724 for class 0 and the loss is 0.323.",
+          "check_q": "A teammate needs probabilities for a dashboard. How do you serve them without breaking training?",
+          "check_a": "Return logits from forward() and feed those to the loss. Apply torch.softmax only at inference or display time.",
+          "tradeoff": "If you want a softmax-like layer inside the model, use nn.LogSoftmax with nn.NLLLoss. Together they equal CrossEntropyLoss.",
+          "sim": {
+            "type": "ce_double",
+            "inputs": "2 classes · true class 0 · z = [z_0, 0] · double-softmax floor = -ln sigma(1) = 0.313",
+            "knobs": [
+              {
+                "key": "z0",
+                "kind": "choice",
+                "label": "Logit z_0",
+                "options": [
+                  1,
+                  3,
+                  10,
+                  100
+                ],
+                "init": 3
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:embeddingbag",
+          "title": "DataLoader, collate_fn and EmbeddingBag",
+          "source": "NLP Lec 6.2.pdf pp.24-33 | 07-Intro_PyTorch/Class-Ex-Lecture7.py",
+          "github_path": "07-Intro_PyTorch/Class Ex/Class-Ex-Lecture7.py",
+          "hook": "AG_NEWS headlines have different lengths, but a batch has to be one tensor. Padding every headline to the longest one spends compute on filler.",
+          "mechanism": "An embedding table maps each word ID to a learned vector. EmbeddingBag takes the batch's IDs concatenated into one flat list, plus where each document starts, and averages each document's slice in one GPU call. collate_fn is where the DataLoader builds that list and those offsets.",
+          "formula_latex": "\\bar e_b = \\frac{1}{o_{b+1} - o_b} \\sum_{k = o_b}^{o_{b+1} - 1} E\\big[\\text{flat\\_ids}_k\\big] \\in \\mathbb{R}^{d}",
+          "legend": "flat_ids: all token IDs of the batch, end to end. o_b: offset where document b starts, with o_0 = 0. E (|V| x d): the embedding table. d: embedding size.",
+          "example": "Lengths [3, 2, 4] give 9 IDs and offsets [0, 3, 5]. Document 2, counting from 0, averages flat_ids[5:9].",
+          "check_q": "'Brazil beat Germany' and 'Germany beat Brazil' pass through EmbeddingBag(mode='mean'). How do the outputs compare?",
+          "check_a": "They are identical. Averaging ignores order.",
+          "tradeoff": "For short-text topic classification, this order-blind average is fast and often as accurate as an RNN.",
+          "sim": {
+            "type": "emb_bag",
+            "inputs": "flat_ids = [14,8,92 | 5,41 | 7,19,3,88] · offsets = [0, 3, 5] · d = 64",
+            "knobs": [
+              {
+                "key": "b",
+                "kind": "choice",
+                "label": "Doc b (0-indexed)",
+                "options": [
+                  0,
+                  1,
+                  2
+                ],
+                "init": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:word2vec",
+          "title": "Word2Vec",
+          "source": "NLP Lec 6.2.pdf pp.35-55 | 13-Transformers/Embedding/",
+          "github_path": "13-Transformers/Embedding/SkipGram.py",
+          "hook": "With only 1,000 labeled headlines, supervised EmbeddingBag updates leave most of 50,000 word vectors near random; can abundant unlabeled text teach them instead?",
+          "mechanism": "Words used in similar contexts should get similar vectors. Skip-gram trains each word's vector to predict its neighbors. Scoring all 50,000 words for every pair is too slow, so negative sampling asks a cheaper yes-or-no question: is this a real neighbor or one of K random words?",
+          "formula_latex": "\\mathcal{L}_{\\text{SGNS}} = \\ln \\sigma\\big(u_{w_O}^{\\top} v_{w_I}\\big) + \\sum_{k=1}^{K} \\ln \\sigma\\big(-u_{w_k}^{\\top} v_{w_I}\\big) \\qquad \\text{(maximized)}",
+          "legend": "v_{w_I}: vector of the center word. u_{w_O}: vector of a true neighbor. w_k: K random negative words, typically 5 to 20. The first term pulls true pairs together and the sum pushes random pairs apart.",
+          "example": "'The cat sat on the mat' with window m = 2 and center 'sat' gives four pairs: (sat, The), (sat, cat), (sat, on), (sat, the).",
+          "check_q": "Does 'bank' get different vectors in 'river bank' and 'bank loan'?",
+          "check_a": "No. Word2Vec gives one vector per word type, blending its senses. Context-dependent vectors arrive in Stage 9.",
+          "tradeoff": "With plenty of labeled data for one task, learning the table end to end as in 6.5 can beat frozen Word2Vec vectors.",
+          "sim": {
+            "type": "w2v_sgns",
+            "inputs": "'The cat sat on the mat' · m = 2 · |V| = 50,000 · K = 5",
+            "knobs": [
+              {
+                "key": "pos",
+                "kind": "range",
+                "label": "Center idx",
+                "min": 0,
+                "max": 5,
+                "step": 1,
+                "init": 0
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "3Blue1Brown: Backpropagation Calculus",
+          "url": "https://www.3blue1brown.com/lessons/backpropagation-calculus",
+          "kind": "Video"
+        },
+        {
+          "title": "PyTorch CrossEntropyLoss & EmbeddingBag Docs",
+          "url": "https://pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m06-1",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "Five linear layers with no activations between them equal one linear layer.",
+            "nn.CrossEntropyLoss expects logits of shape (B, C) and long targets of shape (B,).",
+            "In a 6-layer sigmoid chain at peak slope, the sensitivity reaching layer 1 is at most 0.25^5 ≈ 0.001 of the output's.",
+            "PyTorch clears param.grad automatically after optimizer.step()."
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ],
+          "explain": "PyTorch never clears gradients automatically; you must call optimizer.zero_grad() before backward()."
+        },
+        {
+          "id": "q-m06-2",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "Offsets [0, 4, 6] mean the second document has 2 tokens.",
+            "EmbeddingBag(mode='mean') preserves word order.",
+            "Skip-gram with window 2 on a 6-word sentence yields 18 (center, context) pairs.",
+            "Negative sampling with K = 5 replaces a 50,000-way softmax with 6 yes-or-no scores per pair."
+          ],
+          "correct": [
+            0,
+            2,
+            3
+          ],
+          "explain": "6 - 4 = 2 tokens; window 2 on 6 words gives 2+3+4+4+3+2 = 18 pairs; SGNS computes 1 positive + 5 negative = 6 scores. Mean pooling ignores order."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m06",
+        "title": "Training step",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "for x, y in train_loader:",
+          "    logits = model(x)",
+          "    loss = criterion(logits, y)",
+          "    loss.backward()",
+          "    optimizer.zero_grad()",
+          "    optimizer.step()"
+        ],
+        "bug_line_idx": 4,
+        "hint": "Check the state of param.grad right before optimizer.step() runs.",
+        "fix_explanation": "It wipes the gradients that backward() just computed, so step() applies zeros and the model never learns, with no error. Call zero_grad before backward.",
+        "fixed_line": "    optimizer.zero_grad()  # move before loss.backward()"
+      }
+    },
+    {
+      "id": "m07",
+      "step_num": 7,
+      "week": "Week 8 (Oct 26)",
+      "part": "part2",
+      "title": "Recurrent Memory",
+      "hook": "EmbeddingBag returns the same vector for 'Brazil beat Germany' and 'Germany beat Brazil'. How do we read words in order and still remember the early ones?",
+      "concepts": [
+        {
+          "id": "concept:elman-rnn",
+          "title": "Elman RNN and fading memory",
+          "source": "NLP Lec 7.1.pdf pp.2-19",
+          "github_path": "08-RNN_Seq2Seq/Lecture Code/2-RNN_Scratch.py",
+          "hook": "To read in order, a network must carry a summary of what it has read. Lec 7.1 p.17's experiment: input weight 1, loop weight 0.5, a single 1 followed by nine 0s. How much of that 1 survives to step 10?",
+          "mechanism": "An Elman RNN feeds its previous output back in as an extra input at every step. Whatever entered at step 1 gets multiplied by the loop weight once per step, so it fades geometrically when the weight is below 1 and explodes above 1. Gradients flowing back through time pick up the same factor.",
+          "formula_latex": "a(t) = f\\big(IW\\, p(t) + LW\\, a(t-1) + b\\big), \\qquad \\frac{\\partial a(T)}{\\partial a(t)} \\propto (LW)^{T - t}",
+          "legend": "p(t): input at step t. IW: input weight. LW: loop weight. T - t: steps between cause and effect, and the exponent is why that distance matters so much.",
+          "example": "With linear f and LW = 0.5: a(1) = 1, a(2) = 0.5, a(5) = 0.0625, a(10) = 0.5^9 = 0.00195. A tanh activation shrinks it further.",
+          "check_q": "What happens to training when the loop's largest eigenvalue is 1.5 instead of 0.5?",
+          "check_a": "Gradients grow exponentially with distance, so updates blow up into NaN losses unless they are clipped (7.5).",
+          "tradeoff": "For short texts such as tweets, a plain RNN or a GRU is enough and trains faster than an LSTM.",
+          "sim": {
+            "type": "elman_impulse",
+            "inputs": "Impulse at step 1 (then nine 0s) · linear f · 10 steps",
+            "knobs": [
+              {
+                "key": "lw",
+                "kind": "choice",
+                "label": "Loop weight LW",
+                "options": [
+                  0.5,
+                  0.8,
+                  1.0,
+                  1.5
+                ],
+                "init": 0.8
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:lstm",
+          "title": "LSTM",
+          "source": "NLP Lec 7.1.pdf pp.20-26 | Colah LSTM blog",
+          "github_path": "08-RNN_Seq2Seq/Class Ex/Class-Ex-Lecture8.py",
+          "hook": "Retaining signal across 100 time steps demands a loop factor near 1, yet a fixed factor near 1 retains every irrelevant token forever too.",
+          "mechanism": "The LSTM adds a cell state that passes between steps through no weight matrix at all, only an element-wise multiply by the forget gate. Three learned gates in [0, 1] decide what to erase, what to write and what to expose. The 1997 design fixed the self-loop at exactly 1, and the forget gate came later so the cell could erase.",
+          "formula_latex": "c_t = f_t \\odot c_{t-1} + i_t \\odot \\tilde c_t, \\qquad h_t = o_t \\odot \\tanh(c_t), \\qquad f_t = \\sigma\\big(W_f [h_{t-1}, x_t] + b_f\\big)",
+          "legend": "c_t: cell state. f_t, i_t, o_t: forget, input and output gates. c_tilde_t: candidate content. circle-dot: element-wise product. b_f: forget bias, which sets f_t when the inputs are near 0.",
+          "example": "With inputs near 0, f_t = sigma(b_f). b_f = 1 gives f = 0.731, and 9 steps keep 0.731^9 = 0.060. Reaching f = 0.98 needs b_f ≈ 3.9. Then 0.98^9 = 0.834, which is 427x the Elman RNN's 0.00195.",
+          "check_q": "Why is the cell updated by addition instead of a matrix multiply?",
+          "check_a": "Then dc_t/dc_{t-1} = f_t, with no weight matrix and no tanh slope in the path. The only shrinking factor is a gate the model can learn to hold near 1.",
+          "tradeoff": "An LSTM has four weight blocks per layer. A GRU (7.3) gets similar memory with three.",
+          "sim": {
+            "type": "lstm_forget",
+            "inputs": "Inputs near 0 so f_t = sigma(b_f) · Elman LW=0.5 ref = 0.002",
+            "knobs": [
+              {
+                "key": "bf",
+                "kind": "choice",
+                "label": "Forget bias b_f",
+                "options": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "init": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:gru-bi",
+          "title": "GRU and bidirectional RNNs",
+          "source": "NLP Lec 7.1.pdf pp.27-28 | 08-RNN_Seq2Seq/Class-Ex-Lecture8.py",
+          "github_path": "08-RNN_Seq2Seq/Class Ex/Class-Ex-Lecture8.py",
+          "hook": "The LSTM's separate cell and three gates cost parameters. And in 'Teddy Roosevelt spoke', the word that tells you 'Teddy' is a person comes after it, so a left-to-right reader decides too early.",
+          "mechanism": "A GRU merges cell and hidden state, and a single update gate blends old memory with new content. A bidirectional RNN runs one pass left to right and another right to left, then concatenates them, so every position sees both sides.",
+          "formula_latex": "h_t = z_t \\odot \\tilde h_t + (1 - z_t) \\odot h_{t-1}, \\qquad h_t^{\\text{bi}} = \\big[\\overrightarrow{h}_t \\,\\|\\, \\overleftarrow{h}_t\\big] \\in \\mathbb{R}^{2H}",
+          "legend": "z_t: update gate, the share of new content. 1 - z_t: share of old memory kept, doing the job of the LSTM's separate forget and input gates. H: hidden size, doubled by the concatenation. PyTorch's nn.GRU writes the same blend the other way round: its z multiplies the old state.",
+          "example": "h_{t-1} = 0.84, h_tilde_t = 0.20, z = 0.3: h_t = 0.3 x 0.20 + 0.7 x 0.84 = 0.648.",
+          "check_q": "Why cannot a bidirectional LSTM generate text one word at a time?",
+          "check_a": "Its backward pass needs the words to the right, which do not exist yet while generating.",
+          "tradeoff": "With large data and long sequences, LSTMs sometimes edge out GRUs. On small data the GRU's fewer parameters usually win.",
+          "sim": {
+            "type": "gru_blend",
+            "inputs": "h_{t-1} = 0.84 · h_tilde = 0.20 · lecture convention (PyTorch flips z)",
+            "knobs": [
+              {
+                "key": "z",
+                "kind": "choice",
+                "label": "Update gate z",
+                "options": [
+                  0.1,
+                  0.3,
+                  0.5
+                ],
+                "init": 0.5
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:pack-padded",
+          "title": "Packing padded batches",
+          "source": "08-RNN_Seq2Seq/1-pad_pack_sequence.py:5-41",
+          "github_path": "08-RNN_Seq2Seq/Lecture Code/1-pad_pack_sequence.py",
+          "hook": "The batch ['first second third', 'first second', 'first'] is padded to length 3. The LSTM keeps stepping through the pads, so the last sentence's final state comes after two steps of padding, not from its last real word.",
+          "mechanism": "pack_padded_sequence keeps only the real tokens, ordered by time step, plus how many sequences are still active at each step. The LSTM stops each sequence at its true length, so h_n holds every sentence's last real state.",
+          "formula_latex": "X_{\\text{pad}} \\in \\mathbb{Z}^{3 \\times 3},\\;\\; \\ell = [3, 2, 1] \\;\\xrightarrow{\\text{pack\\_padded\\_sequence}}\\; X_{\\text{packed}} \\in \\mathbb{R}^{6 \\times d}, \\quad \\text{batch\\_sizes} = [3, 2, 1]",
+          "legend": "X_pad: the padded batch, 9 slots. l: true lengths, passed on the CPU. X_packed: only the 3 + 2 + 1 = 6 real token embeddings. batch_sizes: sequences still running at each step. nn.LSTM expects (seq_len, batch, features) unless batch_first=True.",
+          "example": "Step 1 processes all 3 sentences, step 2 the first two, step 3 only the first. That is 6 real steps instead of 9.",
+          "check_q": "Why must the lengths sit on the CPU even when the embeddings are on the GPU?",
+          "check_a": "PyTorch uses them on the host to build batch_sizes before launching any GPU work, so it requires a CPU int64 tensor or a list.",
+          "tradeoff": "If you bucket sentences by length so every batch has one length, packing adds nothing.",
+          "sim": {
+            "type": "pack_seq",
+            "inputs": "3 sentences, T_max = 3 (9 slots) · lengths = [3, 2, len3]",
+            "knobs": [
+              {
+                "key": "len3",
+                "kind": "choice",
+                "label": "Sentence 3 len",
+                "options": [
+                  1,
+                  2,
+                  3
+                ],
+                "init": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:lm-clip",
+          "title": "Perplexity and norm clipping",
+          "source": "NLP Syllabus.pdf p.5 | 08-RNN_Seq2Seq/3-LSTM_Sentiment_Analysis_Custom.py",
+          "github_path": "08-RNN_Seq2Seq/Lecture Code/3-LSTM_Sentiment_Analysis_Custom.py",
+          "hook": "Labels are scarce, yet every sentence already contains its own targets: the next word. Training on long text this way also runs into 7.1's exploding gradients, where one steep step can blow the weights up to NaN.",
+          "mechanism": "Shift the sequence by one: the inputs are words 1 to T - 1 and the targets are words 2 to T. Against explosions, compute one norm over all gradients together, and if it exceeds tau, scale the whole vector down to length tau without changing its direction.",
+          "formula_latex": "\\mathcal{L}_{\\text{LM}} = -\\frac{1}{T} \\sum_{t=1}^{T} \\ln P(w_{t+1} \\mid h_t), \\qquad \\text{PPL} = e^{\\mathcal{L}_{\\text{LM}}}, \\qquad g \\leftarrow g \\cdot \\min\\!\\Big(1, \\frac{\\tau}{\\lVert g \\rVert_2}\\Big)",
+          "legend": "h_t: state after reading t words. PPL: perplexity, the effective number of equally likely next words. ||g||_2: one norm over every parameter's gradient. tau: max_norm.",
+          "example": "'the cat sat' gives inputs [the, cat] and targets [cat, sat]. If the model gives each correct next word probability 0.25, the loss is ln 4 and PPL = 4.",
+          "check_q": "Where in the training step does clip_grad_norm_ go?",
+          "check_a": "After loss.backward(), so the gradients exist, and before optimizer.step(), so the step uses the clipped values.",
+          "tradeoff": "On short sequences with stable gradients, clipping rarely triggers and tau is one more setting to tune.",
+          "sim": {
+            "type": "grad_clip",
+            "inputs": "Gradient g = (3.6, 4.8) · ||g||_2 = 6.0 · cap tau = 2.0",
+            "knobs": [
+              {
+                "key": "method",
+                "kind": "choice",
+                "label": "Method",
+                "options": [
+                  "by value",
+                  "by norm"
+                ],
+                "init": "by value"
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Christopher Olah: Understanding LSTM Networks",
+          "url": "https://colah.github.io/posts/2015-08-Understanding-LSTMs/",
+          "kind": "Guide"
+        },
+        {
+          "title": "PyTorch pack_padded_sequence Docs",
+          "url": "https://pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pack_padded_sequence.html",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m07-1",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "With LW = 0.9, a linear Elman RNN keeps 0.9^9 ≈ 0.39 of a step-1 input at step 10.",
+            "A forget bias of 1 makes the forget gate about 0.98 when inputs are near 0.",
+            "A bidirectional LSTM suits next-word generation.",
+            "Clipping by norm keeps the gradient's direction."
+          ],
+          "correct": [
+            0,
+            3
+          ],
+          "explain": "sigma(1) = 0.731 (0.98 needs b_f ≈ 3.9). A bidirectional pass requires future words that do not exist during generation."
+        },
+        {
+          "id": "q-m07-2",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "With batch_first=False, nn.LSTM expects input of shape (seq_len, batch, input_size).",
+            "Packing lengths [5, 3, 3] gives batch_sizes [3, 3, 3, 1, 1].",
+            "Without packing, a short sentence's final state includes steps over padding.",
+            "A GRU keeps a separate cell state c_t, like an LSTM."
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ],
+          "explain": "A GRU merges cell and hidden state into a single vector h_t."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m07",
+        "title": "Sentence classifier head",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "emb = self.embedding(x_padded)  # (B, T_max, D); short sentences end in <pad>=0",
+          "lstm = nn.LSTM(D, H, batch_first=True)",
+          "out, (h_n, c_n) = lstm(emb)",
+          "final_vec = out[:, -1, :]",
+          "logits = self.classifier(final_vec)"
+        ],
+        "bug_line_idx": 3,
+        "hint": "Check which time step index -1 corresponds to for a sentence shorter than T_max.",
+        "fix_explanation": "Position -1 is a padding step for every sentence shorter than T_max. Pack the batch and use h_n[-1], or gather each sentence's output at index length - 1.",
+        "fixed_line": "packed = pack_padded_sequence(emb, lengths.cpu(), batch_first=True, enforce_sorted=False); _, (h_n, _) = lstm(packed); final_vec = h_n[-1]"
+      }
+    },
+    {
+      "id": "m08",
+      "step_num": 8,
+      "week": "Week 9 (Nov 2)",
+      "part": "part2",
+      "title": "Attention",
+      "hook": "Stage 7's taggers emit one output per input token, whereas translation changes length and word order. How can a network read a full source sequence before writing a reordered target?",
+      "concepts": [
+        {
+          "id": "concept:seq2seq-tf",
+          "title": "Encoder-decoder and teacher forcing",
+          "source": "08-RNN_Seq2Seq/Seq2Seq/ | NLP Syllabus.pdf p.5",
+          "github_path": "08-RNN_Seq2Seq/Lecture Code/Seq2Seq/Seq2Seq.py",
+          "hook": "'the black cat' becomes 'le chat noir' with shifted adjectives, while longer pairs map 6 English words to 8 French, breaking one-to-one sequence tagging.",
+          "mechanism": "An encoder RNN reads the whole source and passes its final state to a decoder RNN, which writes the target one word at a time, each step conditioned on what it has written. During training the decoder can be fed the true previous word instead of its own guess, which is called teacher forcing. The catch: every source sentence, 5 words or 50, must squeeze through that one final state.",
+          "formula_latex": "P(y \\mid x) = \\prod_{t=1}^{T_y} P\\big(y_t \\mid y_{<t},\\, h_{T_x}\\big)",
+          "legend": "x: source of length T_x. y: target of length T_y, free to differ. h_{T_x}: the encoder's final state, the only channel from source to decoder.",
+          "example": "Say the decoder gives P(le) = 0.9, P(chat | le) = 0.7 and P(noir | le chat) = 0.8. Then P(y | x) = 0.9 x 0.7 x 0.8 = 0.504, and every factor conditions on the same h_{T_x}.",
+          "check_q": "Training always uses teacher forcing. What goes wrong at test time?",
+          "check_a": "Exposure bias. The model never practiced continuing from its own mistakes, so one early error can derail the rest. Mixing in its own predictions, for example half the time, fixes that.",
+          "tradeoff": "On short sentences the bottleneck costs little. Bahdanau et al. (2015) found the plain model's BLEU falling mainly as sentences grew longer.",
+          "sim": {
+            "type": "teacher_forcing",
+            "inputs": "Target: 'le chat noir' · step 2 wrongly predicts 'chien'",
+            "knobs": [
+              {
+                "key": "tf",
+                "kind": "toggle",
+                "label": "Teacher forcing",
+                "init": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:bahdanau",
+          "title": "Bahdanau attention",
+          "source": "08-RNN_Seq2Seq/Seq2Seq/ | NLP Lec 2.1.pdf p.51",
+          "github_path": "08-RNN_Seq2Seq/Lecture Code/Seq2Seq/Attention.py",
+          "hook": "'European Economic Area' becomes 'zone économique européenne', in reverse order. While writing 'économique', the decoder needs 'Economic' specifically, not a blur of all three words squeezed into h_{T_x}.",
+          "mechanism": "Keep every encoder state. At each decoding step, score each source state against the current decoder state with a small network, turn the scores into weights with softmax, and give the decoder the weighted average. The weights act as a soft alignment, learned without alignment labels.",
+          "formula_latex": "e_{ti} = v_a^{\\top} \\tanh\\big(W_a s_t + U_a h_i\\big), \\qquad \\alpha_{ti} = \\frac{\\exp(e_{ti})}{\\sum_{k=1}^{T_x} \\exp(e_{tk})}, \\qquad c_t = \\sum_{i=1}^{T_x} \\alpha_{ti} h_i",
+          "legend": "s_t: decoder state at step t. h_i: encoder state of source word i. e_ti: alignment score. alpha_ti: weight, summing to 1 over i. c_t: context vector for step t.",
+          "example": "Illustrative weights for step 2, 'économique': alpha_2 = [0.08, 0.84, 0.08] over [European, Economic, Area]. So c_2 = 0.08 h_1 + 0.84 h_2 + 0.08 h_3, mostly 'Economic'.",
+          "check_q": "Encoder outputs H have shape (B, T_x, d) and weights alpha have shape (B, 1, T_x). What does torch.bmm(alpha, H) return?",
+          "check_a": "(B, 1, d), one context vector per example.",
+          "tradeoff": "On short sentences, attention adds compute for little gain over the plain encoder-decoder.",
+          "sim": {
+            "type": "bahdanau_align",
+            "inputs": "Illustrative weights: zone [0.05,0.10,0.85] · économique [0.08,0.84,0.08] · européenne [0.88,0.07,0.05]",
+            "knobs": [
+              {
+                "key": "step",
+                "kind": "choice",
+                "label": "Decoder step",
+                "options": [
+                  1,
+                  2,
+                  3
+                ],
+                "init": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:scaled-dot",
+          "title": "Scaled dot-product attention",
+          "source": "12-LLM/02-General_Attention_Mechanism.py:8-45",
+          "github_path": "12-LLM/Lecture Code/02-General_Attention_Mechanism.py",
+          "hook": "Bahdanau's scorer evaluates a small tanh network on every decoder-source pair, preventing a single batched matrix multiply on a GPU.",
+          "mechanism": "Project every token into a query (what I look for), a key (what I contain) and a value (what I pass on). Scores are plain dot products, so all pairs come out of one matrix multiply. Dividing by √d_k stops the scores from growing with dimension, which would push softmax toward one-hot weights with near-zero gradients.",
+          "formula_latex": "\\text{Attention}(Q, K, V) = \\text{softmax}\\!\\left(\\frac{Q K^{\\top}}{\\sqrt{d_k}}\\right) V",
+          "legend": "Q (T_q x d_k): queries. K (T_k x d_k): keys. V (T_k x d_v): values. √d_k: when q and k have independent unit-variance entries, q . k has variance d_k, and this division brings it back to 1. Softmax runs over the keys, the last axis.",
+          "example": "With d_k = 64, unscaled dot products have standard deviation 8. Two scores 8 apart get softmax weights 0.9997 and 0.0003, since e^8 ≈ 2981. After dividing by 8, the same gap is 1 and the weights stay soft, 0.73 and 0.27.",
+          "check_q": "Scores have shape (B, H, T_q, T_k). Along which dimension does softmax run, and why?",
+          "check_a": "dim = -1, the keys, because each query's weights over the keys must sum to 1.",
+          "tradeoff": "Additive scoring can still win when query and key sizes differ or are small, because it learns a nonlinear match.",
+          "sim": {
+            "type": "scaled_dot",
+            "inputs": "8 keys · q, k ~ N(0, 1) · 5,000-draw average largest weight",
+            "knobs": [
+              {
+                "key": "dk",
+                "kind": "choice",
+                "label": "Head dim d_k",
+                "options": [
+                  4,
+                  16,
+                  64,
+                  256
+                ],
+                "init": 16
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Jay Alammar: Visualizing Neural Machine Translation & Attention",
+          "url": "https://jalammar.github.io/visualizing-neural-machine-translation-mechanics-of-seq2seq-models-with-attention/",
+          "kind": "Guide"
+        },
+        {
+          "title": "Bahdanau et al. (2015) Attention Paper",
+          "url": "https://arxiv.org/abs/1409.0473",
+          "kind": "Paper"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m08-1",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "A plain encoder-decoder passes the whole source to the decoder through one fixed-size vector.",
+            "Bahdanau scores are computed as v_a^T tanh(W_a s_t + U_a h_i).",
+            "With unit-variance q and k entries and d_k = 256, q . k has standard deviation 16.",
+            "With scores of shape (B, T_q, T_k), softmax over dim = 1 gives each query weights that sum to 1."
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ],
+          "explain": "Softmax over keys must run along dim = -1 (T_k), not dim = 1 (T_q)."
+        },
+        {
+          "id": "q-m08-2",
+          "prompt": "alpha has shape (B, T_q, T_k) and V has shape (B, T_k, d_v). Which hold? (Select all)",
+          "options": [
+            "torch.bmm(alpha, V) has shape (B, T_q, d_v).",
+            "Each row of alpha sums to 1 over T_k.",
+            "Teacher forcing feeds the model's own previous prediction during training.",
+            "Exposure bias arises because test-time decoding never sees ground-truth previous words."
+          ],
+          "correct": [
+            0,
+            1,
+            3
+          ],
+          "explain": "Teacher forcing feeds the ground-truth previous target word during training, not the model's own guess."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m08",
+        "title": "Attention function",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "def scaled_dot_attention(Q, K, V):  # Q, K, V: (B, T, d_k)",
+          "    d_k = Q.size(-1)",
+          "    scores = torch.bmm(Q, K.transpose(1, 2)) / (d_k ** 0.5)",
+          "    weights = torch.softmax(scores, dim=1)",
+          "    return torch.bmm(weights, V)"
+        ],
+        "bug_line_idx": 3,
+        "hint": "Check which axis of scores (B, T_q, T_k) represents the keys.",
+        "fix_explanation": "scores has shape (B, T_q, T_k), so dim=1 normalizes across queries and each query's weights over the keys stop summing to 1. The shapes still match, so nothing raises. Use dim=-1.",
+        "fixed_line": "    weights = torch.softmax(scores, dim=-1)"
+      }
+    },
+    {
+      "id": "m09",
+      "step_num": 9,
+      "week": "Week 10 (Nov 9)",
+      "part": "part2",
+      "title": "Transformers & BERT",
+      "hook": "Even with attention, an RNN encoder reads one word per step, so a 512-token document takes 512 sequential steps and leaves most of the GPU idle. What if every word attended to every other word at once, with no recurrence?",
+      "concepts": [
+        {
+          "id": "concept:self-attn-pe",
+          "title": "Sinusoidal positions and multi-head blocks",
+          "source": "12-LLM/03-Attention.py | 11-Hugging Face/22-AttentionMatrix.py",
+          "github_path": "11-Hugging Face/Lecture Code/22-AttentionMatrix.py",
+          "hook": "In self-attention, shuffling tokens only permutes outputs, so 'dog' gets identical vectors in 'dog bites man' and 'man bites dog' because dot products ignore order.",
+          "mechanism": "Add a position vector to each word embedding before the first layer, so the same word at another position looks different. Run several attention heads in parallel on smaller slices so each can track a different relation. Wrap each block in a residual connection and LayerNorm so deep stacks still train.",
+          "formula_latex": "PE_{(t,\\,2i)} = \\sin\\!\\Big(\\frac{t}{10000^{2i/d}}\\Big), \\quad PE_{(t,\\,2i+1)} = \\cos\\!\\Big(\\frac{t}{10000^{2i/d}}\\Big), \\quad \\text{Block}(X) = \\text{LN}\\big(X + \\text{MHA}(X)\\big), \\quad d_k = \\frac{d}{H}",
+          "legend": "t: position. i: index of a sine and cosine pair. d: model width. H: number of heads. X + MHA(X): the residual path, which lets gradients skip the block.",
+          "example": "BERT-base has d = 768 and H = 12, so each head works in d_k = 64. For T = 512, one head's T x T score matrix holds 262,144 numbers, 1 MiB in fp32. Twelve heads make 12 MiB per layer per example.",
+          "check_q": "How do attention's compute and memory grow with sequence length T, compared with an RNN?",
+          "check_a": "Attention builds a T x T matrix, so O(T^2), but in one parallel step per layer. An RNN needs O(T) memory but T sequential steps.",
+          "tradeoff": "Quadratic memory bites on long inputs: at T = 2,048, twelve heads' scores take 192 MiB per layer per example, where recurrent or chunked models scale better.",
+          "sim": {
+            "type": "self_attn_pe",
+            "inputs": "Seeded 8D embeddings for 'dog', 'bites', 'man' · 1 attention head",
+            "knobs": [
+              {
+                "key": "pe",
+                "kind": "toggle",
+                "label": "Positional encoding",
+                "init": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:bert-electra",
+          "title": "BERT masked pretraining vs ELECTRA",
+          "source": "NLP Syllabus.pdf p.5 | 11-Hugging Face/10-BertPyTorch.py",
+          "github_path": "11-Hugging Face/Lecture Code/10-BertPyTorch.py",
+          "hook": "A bidirectional encoder sees both sides of every token, making next-word prediction trivial, so how can raw unannotated text pretrain it?",
+          "mechanism": "BERT hides 15% of tokens and trains the encoder to reconstruct them from both sides. ELECTRA lets a small generator swap some tokens for plausible fakes and trains the main model to say, at every position, whether the token is original. So ELECTRA learns from every position, BERT only from the hidden ones.",
+          "formula_latex": "\\mathcal{L}_{\\text{BERT}} = -\\sum_{t \\in M} \\ln P(x_t \\mid \\tilde x), \\qquad \\mathcal{L}_{\\text{DISC}} = \\sum_{t=1}^{T} \\text{BCE}\\big(D(\\tilde x)_t,\\; \\mathbb{1}[\\tilde x_t \\ne x_t]\\big)",
+          "legend": "M: the selected 15% of positions. x_tilde: the corrupted sequence. D(x_tilde)_t: the discriminator's probability that token t was replaced. BCE: binary cross-entropy.",
+          "example": "In a 100-token passage, BERT computes loss on about 15 positions. ELECTRA's discriminator computes it on all 100.",
+          "check_q": "Of the selected 15%, BERT replaces 80% with [MASK], 10% with a random word and leaves 10% unchanged. Why not always use [MASK]?",
+          "check_a": "[MASK] never appears during fine-tuning. Random and unchanged tokens force the model to build a good vector for every token, not only for [MASK].",
+          "tradeoff": "If you need to fill in blanks, BERT's masked-word head does it directly. ELECTRA's discriminator can only say original or replaced.",
+          "sim": {
+            "type": "bert_electra",
+            "inputs": "20-token passage about a chef cooking pasta · 15% corrupted (3 tokens)",
+            "knobs": [
+              {
+                "key": "mode",
+                "kind": "choice",
+                "label": "Objective",
+                "options": [
+                  "BERT",
+                  "ELECTRA"
+                ],
+                "init": "ELECTRA"
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:bert-finetune",
+          "title": "Fine-tuning: [CLS] classification and span QA",
+          "source": "11-Hugging Face/12-Customed_classifier.py | Class-Ex-HuggingFace.py",
+          "github_path": "11-Hugging Face/Lecture Code/12-Customed_classifier.py",
+          "hook": "Pretrained BERT outputs one 768D vector per token, H of shape (B, T, 768), yet AG_NEWS needs one headline label and extractive QA needs a character span; how does one backbone serve both?",
+          "mechanism": "For classification, take the vector at position 0, the [CLS] token, and add one linear layer. For extractive QA, score every token as a possible answer start and as a possible end. Padding must be hidden with attention_mask, or real tokens attend to it.",
+          "formula_latex": "\\text{logits}_{\\text{cls}} = H_{:,0,:}\\, W_c + b_c, \\qquad P_{\\text{start}}(i) = \\frac{\\exp(w_s^{\\top} h_i)}{\\sum_{t=1}^{T} \\exp(w_s^{\\top} h_t)}",
+          "legend": "H[:, 0, :]: each example's [CLS] vector. W_c (768 x C): classification head. w_s, w_e: start and end scorers. attention_mask: 1 for real tokens, 0 for padding.",
+          "example": "AG_NEWS has 4 classes, so W_c is 768 x 4: 3,072 weights plus 4 biases on top of the encoder.",
+          "check_q": "The same sentence lands in two batches, padded to length 12 in one and 40 in the other. Without attention_mask, are its [CLS] vectors equal?",
+          "check_a": "No. Different amounts of padding change the attention weights, so the prediction depends on the other sentences in the batch.",
+          "tradeoff": "For short-text classification, TF-IDF with logistic regression (5.3) is far cheaper and sometimes close in accuracy.",
+          "sim": {
+            "type": "cls_pad_mask",
+            "inputs": "[CLS] scores: real [2.0, 1.0, 0.5] · 5 pads [0.8 each]",
+            "knobs": [
+              {
+                "key": "mask",
+                "kind": "toggle",
+                "label": "Pass attention_mask",
+                "init": false
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Jay Alammar: The Illustrated Transformer",
+          "url": "https://jalammar.github.io/illustrated-transformer/",
+          "kind": "Guide"
+        },
+        {
+          "title": "3Blue1Brown: Attention in Transformers",
+          "url": "https://www.3blue1brown.com/lessons/attention",
+          "kind": "Video"
+        },
+        {
+          "title": "Hugging Face BERT Fine-Tuning Course",
+          "url": "https://huggingface.co/learn/nlp-course/chapter3/1",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m09-1",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "Without positional encoding, permuting the input words only permutes self-attention's outputs.",
+            "ELECTRA's discriminator is trained on every token position.",
+            "Self-attention memory grows linearly with sequence length.",
+            "With d = 1024 and H = 16, each head has d_k = 64."
+          ],
+          "correct": [
+            0,
+            1,
+            3
+          ],
+          "explain": "Self-attention builds a T x T matrix, so memory grows quadratically as O(T^2), not linearly."
+        },
+        {
+          "id": "q-m09-2",
+          "prompt": "Which are true when fine-tuning Hugging Face BertModel? (Select all)",
+          "options": [
+            "attention_mask uses 1 for real tokens and 0 for padding.",
+            "outputs.last_hidden_state[:, 0, :] is the [CLS] vector.",
+            "A 3-class head on BERT-base adds 768 x 3 + 3 = 2,307 parameters.",
+            "BERT replaces every selected position with [MASK]."
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ],
+          "explain": "Of the selected 15%, BERT replaces 80% with [MASK], 10% with a random token, and leaves 10% unchanged."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m09",
+        "title": "Custom BERT classifier",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "enc = tokenizer(batch_texts, padding=True, truncation=True, return_tensors='pt')",
+          "input_ids = enc['input_ids'].to(device)",
+          "outputs = bert_model(input_ids=input_ids)",
+          "cls_vec = outputs.last_hidden_state[:, 0, :]",
+          "logits = classifier_head(cls_vec)"
+        ],
+        "bug_line_idx": 2,
+        "hint": "Check what else tokenizer(..., padding=True) returned besides input_ids.",
+        "fix_explanation": "The tokenizer returned attention_mask, but it is never passed, so real tokens attend to [PAD] and predictions shift with batch padding.",
+        "fixed_line": "outputs = bert_model(input_ids=input_ids, attention_mask=enc['attention_mask'].to(device))"
+      }
+    },
+    {
+      "id": "m10",
+      "step_num": 10,
+      "week": "Weeks 11-12 (Nov 16, Nov 30)",
+      "part": "part2",
+      "title": "Generation, Retrieval, Graphs & Agents",
+      "hook": "BERT cannot write a story, full fine-tuning of a 7B model overflows a GPU, a frozen model does not know this week's news, and flat text hides multi-hop relations. Each card fixes one of these.",
+      "concepts": [
+        {
+          "id": "concept:gpt-temp",
+          "title": "GPT: causal masking and temperature",
+          "source": "11-Hugging Face/17-Decoder_GPT2.py | 21-CaseStudy_Generation.py",
+          "github_path": "11-Hugging Face/Lecture Code/17-Decoder_GPT2.py",
+          "hook": "To generate, the model must predict word t + 1 from words 1 to t only. Training every position in parallel, as in 9.1, would let position t peek at the answers to its right.",
+          "mechanism": "Before the softmax, add -inf to every score where a query looks at a later position. Since e^-inf = 0, those weights vanish and all positions still train in parallel without cheating. When generating, divide the final logits by a temperature tau before the softmax: below 1 sharpens toward the top word, above 1 flattens.",
+          "formula_latex": "\\text{Attn}_{\\text{causal}} = \\text{softmax}\\!\\left(\\frac{QK^{\\top}}{\\sqrt{d_k}} + M\\right) V, \\qquad M_{ij} = \\begin{cases} 0 & j \\le i \\\\ -\\infty & j > i \\end{cases}, \\qquad P(w) = \\text{softmax}(z / \\tau)",
+          "legend": "M: upper-triangular mask. z: next-token logits. tau: temperature.",
+          "example": "The query at position 1 (counting from 0) has scores [1.0, 2.0, 0.5, 1.5]. With -inf on positions 2 and 3, the weights are [0.269, 0.731, 0, 0]. Filling with 0.0 instead leaves e^0 = 1 in the future slots, giving [0.225, 0.610, 0.083, 0.083], so 16.5% of attention leaks into the future.",
+          "check_q": "When would you choose an encoder-decoder such as T5 or BART over GPT or BERT?",
+          "check_a": "When input and output are different texts, as in translation or summarization. The encoder reads the source in both directions and the decoder writes causally. BERT suits labeling an input, GPT suits continuing one.",
+          "tradeoff": "For tasks with one right answer, such as extraction, greedy decoding (tau near 0) is more reliable than sampling.",
+          "sim": {
+            "type": "gpt_temp",
+            "inputs": "Next-token logits: news 3.0 · data 1.9 · code 1.1 · cat 0.2",
+            "knobs": [
+              {
+                "key": "tau",
+                "kind": "choice",
+                "label": "Temperature tau",
+                "options": [
+                  0.3,
+                  0.8,
+                  1.0,
+                  1.5
+                ],
+                "init": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:lora",
+          "title": "LoRA",
+          "source": "12-LLM/06-Lora_Scratch.py:5-44",
+          "github_path": "12-LLM/Lecture Code/06-Lora_Scratch.py",
+          "hook": "Fine-tuning one 4096 x 4096 projection updates 16,777,216 weights plus two Adam states per weight, overflowing a single GPU across a 7B model.",
+          "mechanism": "Freeze the pretrained matrix and learn a small correction built from two skinny matrices, B and A. B starts at zero, so at step 0 the model is exactly the pretrained one. After training, BA can be added into W_0, so inference costs nothing extra.",
+          "formula_latex": "h = W_0 x + \\frac{\\alpha}{r} B (A x), \\qquad A \\in \\mathbb{R}^{r \\times d}, \\quad B \\in \\mathbb{R}^{k \\times r}, \\qquad \\frac{|\\theta_{\\text{LoRA}}|}{|W_0|} = \\frac{r (d + k)}{d\\, k}",
+          "legend": "W_0: frozen pretrained weights. r: rank, far smaller than d and k. alpha/r: scales the correction so that changing r does not change the effective step size.",
+          "example": "d = k = 4096 and r = 8: LoRA trains 8 x (4096 + 4096) = 65,536 weights, 0.39% of 16,777,216.",
+          "check_q": "Does a LoRA-tuned model run slower at inference?",
+          "check_a": "Not once merged, since W_0 + (alpha/r)BA is one matrix of the original size. Left unmerged, it adds two small matrix multiplies per layer.",
+          "tradeoff": "When the new task differs sharply from pretraining and the hardware allows, full fine-tuning can reach higher accuracy.",
+          "sim": {
+            "type": "lora_budget",
+            "inputs": "d = k = 4096 · full matrix = 16,777,216 weights",
+            "knobs": [
+              {
+                "key": "r",
+                "kind": "choice",
+                "label": "Rank r",
+                "options": [
+                  4,
+                  8,
+                  16,
+                  64
+                ],
+                "init": 16
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:rag-faiss",
+          "title": "RAG with FAISS",
+          "source": "14-Agents_RAG/01-RAG_Scratch.py | Class_Ex_RAG.py",
+          "github_path": "14-Agents_RAG/Class Ex/Class_Ex_RAG.py",
+          "hook": "A model trained in May does not know December's news, and when asked anyway it invents a plausible answer. Retraining for every new document is far too slow.",
+          "mechanism": "Split your documents into chunks, embed each chunk once, and store the vectors in a FAISS index. At question time, embed the question, fetch the k nearest chunks and paste them into the prompt, so the model answers from them. Dense embeddings match meaning, so a question about how long cats live can find 'feline lifespan' without a shared word.",
+          "formula_latex": "C_k(q) = \\underset{c_1, \\dots, c_k \\in \\mathcal{D}}{\\arg\\min} \\lVert e(q) - e(c) \\rVert_2^2, \\qquad y \\sim P_{\\text{LLM}}\\big(\\cdot \\mid q,\\, C_k(q)\\big), \\qquad \\lVert a - b \\rVert_2^2 = 2 - 2\\, a \\cdot b \\;\\; \\text{for unit } a, b",
+          "legend": "e(·): embedding, 384 numbers for all-MiniLM-L6-v2, scaled to length 1. C_k(q): the k retrieved chunks. The last identity means the smallest L2 distance is the largest cosine.",
+          "example": "Chunk c1, 'Feline lifespan averages 12 to 18 years.', has cosine 0.71 with 'how long do cats live', so its squared L2 distance is 2 - 1.42 = 0.58. TF-IDF scores the same pair 0, because they share no word.",
+          "check_q": "The chunk with the answer exists but ranks fifth. Name two fixes.",
+          "check_a": "Raise k, paying in noise and tokens, or improve retrieval itself with better chunking, a stronger embedding model, or a keyword-plus-dense hybrid.",
+          "tradeoff": "For exact identifiers such as error codes or part numbers, keyword search like TF-IDF beats dense retrieval.",
+          "sim": {
+            "type": "rag_topk",
+            "inputs": "6 chunks (~140 tok each) · cosines [0.71, 0.55, 0.48, 0.39, 0.33, 0.30]",
+            "knobs": [
+              {
+                "key": "k",
+                "kind": "choice",
+                "label": "Top-k chunks",
+                "options": [
+                  1,
+                  3,
+                  6
+                ],
+                "init": 3
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:knowledge-graph",
+          "title": "Knowledge graphs",
+          "source": "16-KG/05-building_KG_scratch.py | Class_Ex_KG.py",
+          "github_path": "16-KG/Class Ex/Class_Ex_KG.py",
+          "hook": "'Which supplier serves the company Alice founded?' One chunk says 'Alice founded Acme', another says 'Acme buys from SupplyCo'. The second never mentions Alice, so it can rank too low to be retrieved.",
+          "mechanism": "Extract (head, relation, tail) triples and store them as a graph. A multi-hop question becomes path-following: start at Alice, follow 'founded', then 'buys_from'. Graph metrics such as degree centrality and shortest paths come for free.",
+          "formula_latex": "C_D(v) = \\frac{\\deg(v)}{|V| - 1}, \\qquad d_G(u, v) = \\min_{\\text{paths } u \\rightsquigarrow v} |\\text{edges}|",
+          "legend": "deg(v): edges touching v. |V|: number of nodes. d_G(u, v): fewest hops from u to v.",
+          "example": "Triples: (Alice, founded, Acme), (Acme, buys_from, SupplyCo), (Acme, partners_with, ChipCo), (Bob, founded, Beta), (Beta, buys_from, SupplyCo). The path Alice, founded, Acme, buys_from, SupplyCo gives d_G(Alice, SupplyCo) = 2.",
+          "check_q": "Two hops from Alice reach both ChipCo and SupplyCo. How does the query pick the right one?",
+          "check_a": "By following only edges labeled buys_from on the second hop. Relation types are what turn a path into an answer.",
+          "tradeoff": "When answers depend on wording or sentiment rather than relations between named entities, a text classifier or chunk retrieval is simpler. A graph also inherits every triple-extraction error.",
+          "sim": {
+            "type": "kg_hops",
+            "inputs": "6 nodes: Alice-Acme-ChipCo/SupplyCo-Beta-Bob",
+            "knobs": [
+              {
+                "key": "hops",
+                "kind": "choice",
+                "label": "Hops from Alice",
+                "options": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "init": 3
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:gnn-gcn",
+          "title": "Graph neural networks with GCNConv",
+          "source": "18-GNN/Lecture_1/class_codes.py:10-59",
+          "github_path": "18-GNN/Lecture_1/class_codes.py",
+          "hook": "Path lookups cannot classify citation-graph papers whose varying neighbor counts break fixed-width inputs, requiring a learned vector per node.",
+          "mechanism": "Each GCNConv layer replaces a node's features with a degree-normalized average of itself and its neighbors, then applies a learned weight matrix. One layer reaches 1 hop, two layers 2 hops. Too many layers average everything into the same vector, which is called over-smoothing.",
+          "formula_latex": "H^{(\\ell+1)} = \\sigma\\!\\left(\\tilde D^{-1/2} \\tilde A \\tilde D^{-1/2} H^{(\\ell)} W^{(\\ell)}\\right), \\qquad \\tilde A = A + I",
+          "legend": "A: adjacency matrix. I: self-loops, so a node keeps its own features. D_tilde: diagonal degrees of A_tilde, and normalizing by them stops high-degree hubs from blowing up. In PyG, edges are stored as edge_index, a (2, E) tensor of dtype long.",
+          "example": "On the path A-B-C-D-E, two GCNConv layers give A information from A, B and C, its 2-hop neighborhood.",
+          "check_q": "The path's diameter is 4. What do layers beyond 4 add?",
+          "check_a": "No new information, since every node already sees the whole graph. They only keep averaging, which pushes every node toward the same vector.",
+          "tradeoff": "When edges carry no signal about the label, a plain MLP on node features does as well and costs less.",
+          "sim": {
+            "type": "gnn_smooth",
+            "inputs": "Path A-B-C-D-E · A,B=[1,0] · C,D,E=[0,1] · pure normalized propagation",
+            "knobs": [
+              {
+                "key": "L",
+                "kind": "choice",
+                "label": "Layers L",
+                "options": [
+                  1,
+                  2,
+                  4,
+                  8,
+                  16,
+                  32
+                ],
+                "init": 4
+              }
+            ]
+          }
+        },
+        {
+          "id": "concept:agents-tools",
+          "title": "Agents and tool loops",
+          "source": "12-LLM/18-MultiAgent_System.py | 14-Agents_RAG/",
+          "github_path": "12-LLM/Lecture Code/18-MultiAgent_System.py",
+          "hook": "Ask 'What is 15% of Acme's 2025 revenue?' A language model only emits text, so it cannot look the revenue up, and its arithmetic on long numbers is unreliable.",
+          "mechanism": "Wrap functions such as search and a Python calculator as tools with typed arguments. A router model reads the transcript, emits a structured tool call, and the system runs it and appends the result. The loop repeats until a verifier passes the answer. Two guards keep it safe: a cap on steps, and catching tool errors as observations instead of crashing.",
+          "formula_latex": "a_t = \\pi_{\\text{router}}(s_t), \\qquad o_t = \\text{Tool}(a_t), \\qquad s_{t+1} = s_t \\,\\|\\, (a_t, o_t), \\qquad t \\le T_{\\max}",
+          "legend": "s_t: the transcript so far. a_t: a tool call in JSON. o_t: the tool's result or error message. ||: append. T_max: step cap, so a confused loop halts.",
+          "example": "Turn 1: search returns Acme's 2025 revenue, $2.4M (fictional). Turn 2: Python on '15% * $2.4M' raises ValueError, and the error is appended as an observation. Turn 3: the router retries with 0.15 * 2400000 = 360000. Turn 4: the verifier recomputes and passes.",
+          "check_q": "Why does the verifier recompute instead of trusting the Python tool's output?",
+          "check_a": "The router may have passed the tool a wrong number, such as a misread revenue. An independent check catches errors in the call, not only in the arithmetic.",
+          "tradeoff": "For a fixed sequence of steps, a plain script is cheaper and more predictable than a router that decides each step.",
+          "sim": {
+            "type": "agent_loop",
+            "inputs": "4-turn run: search ($2.4M) -> calc ValueError -> retry (360k) -> verify",
+            "knobs": [
+              {
+                "key": "tmax",
+                "kind": "choice",
+                "label": "T_max",
+                "options": [
+                  2,
+                  3,
+                  4,
+                  6
+                ],
+                "init": 3
+              },
+              {
+                "key": "catch",
+                "kind": "toggle",
+                "label": "Catch tool errors",
+                "init": true
+              }
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "title": "Hu et al. (2021): LoRA Low-Rank Adaptation",
+          "url": "https://arxiv.org/abs/2106.09685",
+          "kind": "Paper"
+        },
+        {
+          "title": "FAISS & Sentence-Transformers RAG Guide",
+          "url": "https://www.sbert.net/examples/applications/semantic-search/README.html",
+          "kind": "Docs"
+        },
+        {
+          "title": "PyTorch Geometric GCNConv Tutorial",
+          "url": "https://pytorch-geometric.readthedocs.io/en/latest/get_started/introduction.html",
+          "kind": "Docs"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-m10-1",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "Filling future scores with -1e9 instead of -inf also blocks the future in practice.",
+            "LoRA with d = k = 1024 and r = 4 trains 8,192 weights per matrix.",
+            "For unit-length embeddings, ranking by smallest L2 distance equals ranking by largest cosine.",
+            "LoRA unfreezes W_0 during training."
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ],
+          "explain": "LoRA keeps W_0 frozen and trains only the low-rank factors A and B: 4 * (1024 + 1024) = 8,192."
+        },
+        {
+          "id": "q-m10-2",
+          "prompt": "Which are true? (Select all)",
+          "options": [
+            "PyG's edge_index has shape (2, E) and dtype torch.long.",
+            "Stacking many GCNConv layers makes node vectors converge.",
+            "An agent loop should cap its steps and catch tool exceptions.",
+            "A temperature below 1 flattens the next-token distribution."
+          ],
+          "correct": [
+            0,
+            1,
+            2
+          ],
+          "explain": "Dividing logits by tau < 1 sharpens the distribution toward the top token; tau > 1 flattens it."
+        }
+      ],
+      "bug_lab": {
+        "id": "bug-m10",
+        "title": "Causal self-attention",
+        "instruction": "Click the silent bug.",
+        "code_lines": [
+          "scores = (Q @ K.transpose(-2, -1)) / (d_k ** 0.5)  # (B, H, T, T)",
+          "future = torch.triu(torch.ones(T, T, device=Q.device), diagonal=1).bool()",
+          "scores = scores.masked_fill(future, 0.0)",
+          "attn = torch.softmax(scores, dim=-1)",
+          "out = attn @ V"
+        ],
+        "bug_line_idx": 2,
+        "hint": "Compute exp(0.0) inside softmax on line 4.",
+        "fix_explanation": "A future score of 0.0 still gets weight e^0 = 1, so every position attends to later tokens during training. Fill with float('-inf').",
+        "fixed_line": "scores = scores.masked_fill(future, float('-inf'))"
+      }
+    }
+  ],
+  "lectures": [
+    {
+      "id": "lec-1",
+      "title": "Deck 1: Cloud Onboarding",
+      "week": "Weeks 1-2",
+      "status": "indexed",
+      "pages": 10,
+      "provenance": "`Lecture 1 Readme.pdf` (10p) | `Lecture 1 *.pdf` (7 guides) | `01-Python_IO`, `15-Linux`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/01-Python_IO",
+      "takeaway": "Fixes `chmod 400 key.pem`, EC2 Elastic IP shifts, SFTP sync, and `torch.cuda.empty_cache()`."
+    },
+    {
+      "id": "lec-2.1",
+      "title": "Deck 2.1: Lexical Automata",
+      "week": "Week 3",
+      "status": "indexed",
+      "pages": 57,
+      "provenance": "``NLP Lec 2.1.pdf` (57p)` (57p) | Jurafsky Ch. 2 | `02-NLTK`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/02-NLTK",
+      "takeaway": "Traces finite-state regex `q0->q1->q2`, `'The cat sits'` POS tags, and `'Mountain View'` BIO spans."
+    },
+    {
+      "id": "lec-2.2",
+      "title": "Deck 2.2: By-Hand NLTK & SpaCy",
+      "week": "Week 3",
+      "status": "indexed",
+      "pages": 92,
+      "provenance": "``NLP Lec 2.2 Syntax.pdf` (92p)` (92p) | Hardeniya Ch. 4 | `03-SpaCy`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/03-SpaCy",
+      "takeaway": "Works 25 by-hand tables: Brown modals, WordNet whale similarity, `'She ate the pizza'` arcs, and `[{'OP':'?'}]`."
+    },
+    {
+      "id": "lec-4.1",
+      "title": "Deck 4.1: Vector Geometry",
+      "week": "Week 4",
+      "status": "indexed",
+      "pages": 55,
+      "provenance": "``NLP Lec 4.1.pdf` (55p)` (55p) | Jurafsky Ch. 6 | `04-BOW`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/04-BOW",
+      "takeaway": "Traces Treebank punctuation splits, BOW counts, `(5,5)` vector norms, and Kite Wikipedia IDF (`361` vs `295` tokens)."
+    },
+    {
+      "id": "lec-4.2",
+      "title": "Deck 4.2: Matrix Spectra & Topics",
+      "week": "Weeks 4-5",
+      "status": "indexed",
+      "pages": 40,
+      "provenance": "``NLP Lec 4.2.pdf` (40p)` (40p) | `05-Classical_Models`, `17-Genism_Textblob`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/05-Classical_Models",
+      "takeaway": "Solves `[[2,1],[1,2]]` eigenvalues (`3, 1`) by hand, maps Tech/Family docs via SVD, and runs 1 Gibbs step on `'bank money'`."
+    },
+    {
+      "id": "lec-6.1",
+      "title": "Deck 6.1: Hagan MLP Calculus",
+      "week": "Week 7",
+      "status": "indexed",
+      "pages": 11,
+      "provenance": "``NLP Lec 6.1.pdf` (11p)` (11p) | Hagan Ch. 11 | `06-Intro_NN`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/06-Intro_NN",
+      "takeaway": "Derives column-vector multi-neuron forward equations and recursive sensitivity matrices $s^m$."
+    },
+    {
+      "id": "lec-6.2",
+      "title": "Deck 6.2: PyTorch & Word2Vec",
+      "week": "Week 7",
+      "status": "indexed",
+      "pages": 56,
+      "provenance": "``NLP Lec 6.2.pdf` (56p)` (56p) | `07-Intro_PyTorch`, `13-Transformers/Embedding`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/07-Intro_PyTorch",
+      "takeaway": "Codes `AG_NEWS` `EmbeddingBag(V, 64)` with `collate_batch` offsets plus `V=5` Skip-gram/CBOW softmax tables."
+    },
+    {
+      "id": "lec-7.1",
+      "title": "Deck 7.1: Dynamic Nets & LSTM",
+      "week": "Week 8",
+      "status": "indexed",
+      "pages": 29,
+      "provenance": "``NLP Lec 7.1.pdf` (29p)` (29p) | Hagan Dynamic Ch. & Colah | `08-RNN_Seq2Seq`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/08-RNN_Seq2Seq",
+      "takeaway": "Traces tapped delay lines, `lw=0.5` impulse decay, fixed `LW^{5,5}=I` cell path, and GRU update gating."
+    },
+    {
+      "id": "lec-7.2",
+      "title": "Deck 7.2: Contiguous Packing",
+      "week": "Week 8",
+      "status": "missing",
+      "pages": 0,
+      "provenance": "Blackboard deck uncollected | Verified in `1-pad_pack_sequence.py`",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/08-RNN_Seq2Seq/Lecture%20Code/1-pad_pack_sequence.py",
+      "takeaway": "Packs `['first second third', 'first second', 'first']` (`[3,2,1]`) into `(6, 10)` tensor slices."
+    },
+    {
+      "id": "lec-8",
+      "title": "Deck 8: Bilingual Alignment",
+      "week": "Week 9",
+      "status": "missing",
+      "pages": 0,
+      "provenance": "Blackboard deck uncollected | Verified in `08-RNN_Seq2Seq/Seq2Seq/`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/08-RNN_Seq2Seq/Lecture%20Code/Seq2Seq",
+      "takeaway": "Builds encoder-decoder translation loops and `torch.bmm` alignment weights."
+    },
+    {
+      "id": "lec-9",
+      "title": "Deck 9: Subword Vocabularies",
+      "week": "Week 10",
+      "status": "missing",
+      "pages": 0,
+      "provenance": "Blackboard deck uncollected | Yildirim Ch. 3-5 & `11-Hugging Face`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/11-Hugging%20Face",
+      "takeaway": "Covers 22 scripts: `BertTokenizer`, custom `[CLS]` heads, `Trainer`, and `output_attentions=True`."
+    },
+    {
+      "id": "lec-10",
+      "title": "Deck 10: Nucleus Sampling & RAG",
+      "week": "Week 11",
+      "status": "missing",
+      "pages": 0,
+      "provenance": "Blackboard deck uncollected | Verified in `12-LLM` & `14-Agents_RAG`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/14-Agents_RAG",
+      "takeaway": "Covers `GPT2LMHeadModel` beam/temperature decoding, `06-Lora_Scratch.py`, and `cat-facts.txt` vector retrieval."
+    },
+    {
+      "id": "lec-11",
+      "title": "Deck 11-12: Graph Convolutions",
+      "week": "Week 12",
+      "status": "missing",
+      "pages": 0,
+      "provenance": "Blackboard deck uncollected | Verified in `16-KG` & `18-GNN`",
+      "github_url": "https://github.com/amir-jafari/NLP/tree/master/18-GNN",
+      "takeaway": "Covers Yelp ontology triplets, `NetworkX` communities, Cora `GCNConv`, and `18-MultiAgent_System.py`."
+    }
+  ],
+  "homeworks": [
+    {
+      "id": "hw1",
+      "title": "HW 1: Remote Workstation",
+      "status": "indexed",
+      "pages": 1,
+      "artifacts": "`NLP HW1.pdf`",
+      "pipeline": "Launch AWS/GCP VM, set `chmod 400`, link PyCharm SFTP interpreter, verify `nvidia-smi`.",
+      "pitfall": "Leaving EC2 running overnight drains credit quota; restarting changes dynamic IPv4."
+    },
+    {
+      "id": "hw2",
+      "title": "HW 2: Character Validation",
+      "status": "indexed",
+      "pages": 2,
+      "artifacts": "`NLP HW2.pdf` | `01-Python_IO`",
+      "pipeline": "Check password lowercase/digit constraints (`E.4`) and tally repeated characters (`E.5`).",
+      "pitfall": "Windows `\\r\\n` line endings inflate character counts unless `.rstrip('\\r\\n')` runs first."
+    },
+    {
+      "id": "hw3",
+      "title": "HW 3: Wiki & Moby Dick",
+      "status": "indexed",
+      "pages": 2,
+      "artifacts": "`NLP HW3.pdf`, `hw3_setup.py`, `HW3_starter.ipynb`",
+      "pipeline": "Scrape Benjamin Franklin Wikipedia HTML via `BeautifulSoup` (`E.2`) and analyze `moby_dick.txt`.",
+      "pitfall": "Raw `<script>` and `<style>` tags pollute NLTK token tallies if extracted before tag stripping."
+    },
+    {
+      "id": "hw4",
+      "title": "HW 4: Privacy Span Masking",
+      "status": "indexed",
+      "pages": 2,
+      "artifacts": "`NLP HW4.pdf`, `hw4_starter.py`, `HW4_beginner_starter.ipynb`",
+      "pipeline": "Parse real tweets with SpaCy NER and redact `PERSON` names into `[REDACTED]` (`E.2.iii`).",
+      "pitfall": "Replacing substrings by `.replace()` corrupts overlapping offsets; slice character spans in reverse."
+    },
+    {
+      "id": "hw5",
+      "title": "HW 5: N-Gram Benchmarks",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Uncollected (`04-BOW`, `05-Classical_Models`)",
+      "pipeline": "Builds sparse bigrams, tunes regularization `C`, and logs stratified fold scores.",
+      "pitfall": "Calling `.fit_transform()` before train/val split leaks test IDF statistics."
+    },
+    {
+      "id": "hw6",
+      "title": "HW 6: Autograd Loops",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Uncollected (`Class_Exercises 6.ipynb`, `07-Intro_PyTorch`)",
+      "pipeline": "Subclasses `Dataset`, collates ragged mini-batches, and plots epoch convergence.",
+      "pitfall": "Placing `nn.Softmax` ahead of `CrossEntropyLoss` squashes gradient magnitudes."
+    },
+    {
+      "id": "hw7",
+      "title": "HW 7: Recurrent Packing",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Uncollected (`3-LSTM_Sentiment_Analysis_Custom.py`)",
+      "pipeline": "Fits IMDB polarity gates over 100D GloVe embeddings sorted by length.",
+      "pitfall": "Indexing `output[:, -1, :]` on unpacked padded tensors reads zero-pad vectors."
+    },
+    {
+      "id": "hw8",
+      "title": "HW 8: Encoder Adaptation",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Uncollected (`Class-Ex-HuggingFace.py`)",
+      "pipeline": "Adapts `BertForSequenceClassification` on `ag_news` alongside `BART` news digests.",
+      "pitfall": "Omitting binary `attention_mask` pollutes self-attention weights with pad noise."
+    },
+    {
+      "id": "hw9",
+      "title": "HW 9: Grounded Search",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Uncollected (`Class_Ex_RAG.py`, `18-GNN/class_codes.py`)",
+      "pipeline": "Queries `faiss.IndexFlatL2` dense chunks and trains Cora `GCNConv` node heads.",
+      "pitfall": "Skipping `model.eval()` leaves dropout active during held-out evaluation."
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "quiz-1",
+      "title": "Quiz 1: Regex & Tokenizers",
+      "week": "Sep 14",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Syllabus p.2",
+      "format": "10 unannounced multi-select items paired with live string coding.",
+      "traps": "`re.match` checks index 0 only; greedy `.*` swallows across delimiters."
+    },
+    {
+      "id": "quiz-2",
+      "title": "Quiz 2: POS & Genre Priors",
+      "week": "Sep 21",
+      "status": "indexed",
+      "pages": 5,
+      "artifacts": "P1: NLP Q2P1.pdf (2p), P2: NLP Q2P2.pdf (3p)",
+      "format": "P1 traces `'lying/distributing'` POS defaults; P2 verifies `prior={'news':2,'romance':1}, V=5`.",
+      "traps": "`cfd[missing]` inserts an empty key; consecutive names require `B-PER` reset."
+    },
+    {
+      "id": "quiz-3",
+      "title": "Quiz 3: Kite IDF & Cosine",
+      "week": "Sep 28",
+      "status": "indexed",
+      "pages": 5,
+      "artifacts": "P1: NLP Q3P1.pdf (2p), P2: NLP Q3P2.pdf (3p)",
+      "format": "Hand-solves ln(4/1) = 1.39 kite rarity alongside cat = 0.167 query matching.",
+      "traps": "Confusing within-doc count `5` with doc-frequency `1` gives negative `ln(4/5)=-0.223`!"
+    },
+    {
+      "id": "exam-1",
+      "title": "Exam 1: Classical Leaderboard",
+      "week": "Oct 5",
+      "status": "indexed",
+      "pages": 3,
+      "artifacts": "`Exam1_description.pdf`, `nickname_train.py`, `nickname_inference.py`",
+      "format": "63,889 rows; 5 ordinal classes; headless AWS `argparse`; `(QWK + Macro-F1)/2`; neural nets banned.",
+      "traps": "Duplicate cross-split texts inflate naive CV; keeping `'no'`/`'not'` lifts `0.8936` to `0.8961`."
+    },
+    {
+      "id": "quiz-4",
+      "title": "Quiz 4: Recurrent Shapes",
+      "week": "Oct 26",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Syllabus p.2",
+      "format": "3D `(h_n, c_n)` tuple trace + backprop sensitivity chain.",
+      "traps": "Default `batch_first=False` expects `(seq_len, batch, dim)` input ordering."
+    },
+    {
+      "id": "quiz-5",
+      "title": "Quiz 5: Batch Alignment",
+      "week": "Nov 2",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Syllabus p.2",
+      "format": "4-word `word_1..word_4` $\\mathbf{Q}\\mathbf{K}^{\\top}/\\sqrt{3}$ hand math + `torch.bmm`.",
+      "traps": "Normalizing softmax over `dim=1` (queries) instead of `dim=-1` (keys) breaks weights."
+    },
+    {
+      "id": "quiz-6",
+      "title": "Quiz 6: Subword Heads",
+      "week": "Nov 9",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Syllabus p.2",
+      "format": "Token IDs (`101`, `102`) + custom `BertModel` head.",
+      "traps": "`outputs.last_hidden_state[:, 0, :]` extracts `[CLS]`, distinct from `pooler_output` tanh."
+    },
+    {
+      "id": "quiz-7",
+      "title": "Quiz 7: Adapter Budgets",
+      "week": "Nov 16",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Syllabus p.2",
+      "format": "Calculates trainable adapter ratio $r(d+k)/(dk)$ and `cat-facts.txt` recall.",
+      "traps": "Additive mask entries must equal `-inf`, because `0.0` exponentiates to $e^0 = 1$."
+    },
+    {
+      "id": "quiz-8",
+      "title": "Quiz 8: Graph Tensors",
+      "week": "Nov 30",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Syllabus p.2",
+      "format": "Evaluates karate-club shortest hops and builds `torch_geometric` node classifiers.",
+      "traps": "Coordinate `edge_index` demands `torch.long` `(2, E)` tuples rather than adjacency grids."
+    },
+    {
+      "id": "exam-2",
+      "title": "Exam 2: December Benchmark",
+      "week": "Dec 7",
+      "status": "missing",
+      "pages": 0,
+      "artifacts": "Scheduled Dec 7, 2026",
+      "format": "Spans Weeks 7-12: FFNN, LSTM/GRU, Attention, BERT/ELECTRA, GPT/LoRA, RAG, KG/GNN.",
+      "traps": "Rehearse both `argparse` GPU fine-tuning scripts and closed-book tensor derivations."
+    }
+  ],
+  "class_exercises": [
+    {
+      "id": "ex:lec1-io",
+      "module": "01-Python_IO",
+      "title": "Class-Ex-Lecture1.py",
+      "repo_rel_path": "01-Python_IO/Class Ex/Class-Ex-Lecture1.py",
+      "signature": "`open()`, `str.split()`, `Counter`, `defaultdict`",
+      "transfer": "Multi-file vocabulary histograms.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/01-Python_IO/Class%20Ex/Class-Ex-Lecture1.py"
+    },
+    {
+      "id": "ex:lec2-nltk",
+      "module": "02-NLTK",
+      "title": "Class-Ex-Lecture2.py",
+      "repo_rel_path": "02-NLTK/Class Ex/Class-Ex-Lecture2.py",
+      "signature": "`word_tokenize`, `PorterStemmer`, `WordNetLemmatizer`, `FreqDist`",
+      "transfer": "Irregular morphological root checks.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/02-NLTK/Class%20Ex/Class-Ex-Lecture2.py"
+    },
+    {
+      "id": "ex:lec3-spacy",
+      "module": "03-SpaCy",
+      "title": "Class-Ex-Lecture3.py",
+      "repo_rel_path": "03-SpaCy/Class Ex/Class-Ex-Lecture3.py",
+      "signature": "`nlp(text)`, `token.dep_`, `Matcher`, `doc.ents`",
+      "transfer": "Dependency arcs and rule patterns.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/03-SpaCy/Class%20Ex/Class-Ex-Lecture3.py"
+    },
+    {
+      "id": "ex:lec4-bow",
+      "module": "04-BOW",
+      "title": "Class-Ex-Lecture4.py",
+      "repo_rel_path": "04-BOW/Class Ex/Class-Ex-Lecture4.py",
+      "signature": "`CountVectorizer`, `TfidfVectorizer`, `TruncatedSVD`",
+      "transfer": "Sparse lexical rank reduction.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/04-BOW/Class%20Ex/Class-Ex-Lecture4.py"
+    },
+    {
+      "id": "ex:lec5-ml",
+      "module": "05-Classical_Models",
+      "title": "Class-Ex-Lecture5.py",
+      "repo_rel_path": "05-Classical_Models/Class Ex/Class-Ex-Lecture5.py",
+      "signature": "`MultinomialNB`, `LogisticRegression`, `cohen_kappa_score`",
+      "transfer": "Hyperplane margins under kappa weights.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/05-Classical_Models/Class%20Ex/Class-Ex-Lecture5.py"
+    },
+    {
+      "id": "ex:lec5-graph",
+      "module": "05-Classical_Models",
+      "title": "Class-Ex-Lecture5_5-GraphBasedModel.py",
+      "repo_rel_path": "05-Classical_Models/Class Ex/Class-Ex-Lecture5_5-GraphBasedModel.py",
+      "signature": "Window co-occurrence adjacency -> PageRank keyword scores",
+      "transfer": "Unsupervised TextRank keyword graphs.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/05-Classical_Models/Class%20Ex/Class-Ex-Lecture5_5-GraphBasedModel.py"
+    },
+    {
+      "id": "ex:lec6-nn-py",
+      "module": "06-Intro_NN",
+      "title": "Class-Ex-Lecture6.py",
+      "repo_rel_path": "06-Intro_NN/Class Ex/Class-Ex-Lecture6.py",
+      "signature": "NumPy Perceptron, ADALINE, Sigmoid two-layer loop",
+      "transfer": "Manual matrix gradient verification.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/06-Intro_NN/Class%20Ex/Class-Ex-Lecture6.py"
+    },
+    {
+      "id": "ex:lec6-nb",
+      "module": "06-Intro_NN (Notebook)",
+      "title": "Class_Exercises 6.ipynb",
+      "repo_rel_path": "06-Intro_NN/Class Ex/Class-Ex-Lecture6.py",
+      "signature": "Bare-NumPy Skip-gram/CBOW outer-product weight updates",
+      "transfer": "One-hot row lookup into $\\mathbf{W}_{\\text{in}}$.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/06-Intro_NN/Class%20Ex/Class-Ex-Lecture6.py"
+    },
+    {
+      "id": "ex:lec7-torch",
+      "module": "07-Intro_PyTorch",
+      "title": "Class-Ex-Lecture7.py",
+      "repo_rel_path": "07-Intro_PyTorch/Class Ex/Class-Ex-Lecture7.py",
+      "signature": "`Dataset`, `DataLoader`, `collate_fn`, `nn.EmbeddingBag`",
+      "transfer": "Canonical `zero_grad` / `clip_grad_norm_` loop.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/07-Intro_PyTorch/Class%20Ex/Class-Ex-Lecture7.py"
+    },
+    {
+      "id": "ex:lec8-rnn",
+      "module": "08-RNN_Seq2Seq",
+      "title": "Class-Ex-Lecture8.py",
+      "repo_rel_path": "08-RNN_Seq2Seq/Class Ex/Class-Ex-Lecture8.py",
+      "signature": "GloVe lookup + `pad_sequence` + `pack_padded_sequence` + `nn.LSTM`",
+      "transfer": "Unpadded CUDA sentiment recurrence.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/08-RNN_Seq2Seq/Class%20Ex/Class-Ex-Lecture8.py"
+    },
+    {
+      "id": "ex:lec9-pipe",
+      "module": "09-HuggingFace_Pipeline",
+      "title": "Class-Ex-Lecture9.py",
+      "repo_rel_path": "09-HuggingFace_Pipeline/Class Ex/Class-Ex-Lecture9.py",
+      "signature": "`pipeline('sentiment-analysis' | 'zero-shot-classification')`",
+      "transfer": "Three-line zero-shot baseline floor.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/09-HuggingFace_Pipeline/Class%20Ex/Class-Ex-Lecture9.py"
+    },
+    {
+      "id": "ex:explain",
+      "module": "10-Explainability",
+      "title": "Class-Ex-Explainability.py",
+      "repo_rel_path": "10-Explainability/Class Ex/Class-Ex-Explainability.py",
+      "signature": "`LimeTextExplainer`, `shap.Explainer`",
+      "transfer": "Spurious shortcut token audit.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/10-Explainability/Class%20Ex/Class-Ex-Explainability.py"
+    },
+    {
+      "id": "ex:hf-finetune",
+      "module": "11-Hugging Face",
+      "title": "Class-Ex-HuggingFace.py",
+      "repo_rel_path": "11-Hugging Face/Class Ex/Class-Ex-HuggingFace.py",
+      "signature": "`ag_news` -> `BertForSequenceClassification`, `BartForConditionalGeneration`",
+      "transfer": "Exam 2 fine-tuning and ROUGE summary.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/11-Hugging%20Face/Class%20Ex/Class-Ex-HuggingFace.py"
+    },
+    {
+      "id": "ex:llm-agent",
+      "module": "12-LLM",
+      "title": "Class_Ex_LLM_Agent.py",
+      "repo_rel_path": "12-LLM/Class Ex/Class_Ex_LLM_Agent.py",
+      "signature": "Structured prompt templates + external function dispatch",
+      "transfer": "Single prompt vs tool-loop benchmark.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/12-LLM/Class%20Ex/Class_Ex_LLM_Agent.py"
+    },
+    {
+      "id": "ex:rag-faiss",
+      "module": "14-Agents_RAG",
+      "title": "Class_Ex_RAG.py",
+      "repo_rel_path": "14-Agents_RAG/Class Ex/Class_Ex_RAG.py",
+      "signature": "`SentenceTransformer('all-MiniLM-L6-v2')` + `faiss.IndexFlatL2`",
+      "transfer": "Grounded passage Q&A pipeline.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/14-Agents_RAG/Class%20Ex/Class_Ex_RAG.py"
+    },
+    {
+      "id": "ex:linux-sh",
+      "module": "15-Linux",
+      "title": "Class_Ex_Linux.txt",
+      "repo_rel_path": "15-Linux/Class Ex/Class_Ex_Linux.txt",
+      "signature": "`grep`, `awk`, `sed`, `chmod`, shell batch runners",
+      "transfer": "Unattended multi-seed server jobs.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/15-Linux/Class%20Ex/Class_Ex_Linux.txt"
+    },
+    {
+      "id": "ex:kg-nx",
+      "module": "16-KG",
+      "title": "Class_Ex_KG.py",
+      "repo_rel_path": "16-KG/Class Ex/Class_Ex_KG.py",
+      "signature": "`nx.DiGraph`, `degree_centrality`, `greedy_modularity_communities`",
+      "transfer": "Hubs, shortest hops, modularity.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/16-KG/Class%20Ex/Class_Ex_KG.py"
+    },
+    {
+      "id": "ex:gensim",
+      "module": "17-Genism_Textblob",
+      "title": "Class_Ex_Gensim_Textblob.py",
+      "repo_rel_path": "17-Genism_Textblob/Class Ex/Class_Ex_Gensim_Textblob.py",
+      "signature": "`corpora.Dictionary`, `LdaModel`, `TextBlob.sentiment`",
+      "transfer": "LDA topics and lexicon polarity.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/17-Genism_Textblob/Class%20Ex/Class_Ex_Gensim_Textblob.py"
+    },
+    {
+      "id": "ex:gnn-cora",
+      "module": "18-GNN",
+      "title": "class_codes.py & class_code1.py",
+      "repo_rel_path": "18-GNN/Lecture_1/class_codes.py",
+      "signature": "`Planetoid(Cora)` -> `GCNConv` -> `global_mean_pool`",
+      "transfer": "Cora citation node pooling.",
+      "github_url": "https://github.com/amir-jafari/NLP/blob/master/18-GNN/Lecture_1/class_codes.py"
+    }
+  ]
+}
