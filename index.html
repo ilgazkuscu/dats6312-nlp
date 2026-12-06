@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DATS 6312: Interactive NLP &amp; Generative AI Course</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <link rel="stylesheet" href="styles.css?v=e29ea6128a" />
+</head>
+<body>
+  <header class="top-bar">
+    <div class="shell bar-inner">
+      <div class="brand-group">
+        <span class="eyebrow">DATS 6312</span>
+        <span class="term-label">GWU FALL 2026</span>
+      </div>
+      <nav class="tab-nav" id="main-tabs" aria-label="Course sections">
+        <button type="button" class="tab-btn active" data-tab="concepts">Learn (49)</button>
+        <button type="button" class="tab-btn" data-tab="lectures">Lectures</button>
+        <button type="button" class="tab-btn" data-tab="homeworks">Homeworks</button>
+        <button type="button" class="tab-btn" data-tab="quizzes">Quizzes &amp; Exams</button>
+        <button type="button" class="tab-btn" data-tab="exercises">Class Exercises</button>
+      </nav>
+      <div class="util-links">
+        <a id="issues-link" class="text-link" href="https://github.com/ilgazkuscu/dats6312-nlp/issues" target="_blank" rel="noopener">Feedback <span id="live-issue-count" class="count-inline">0</span></a>
+        <a id="repo-link" class="text-link" href="https://github.com/amir-jafari/NLP" target="_blank" rel="noopener">Codebase</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell main-content">
+    <section class="tab-panel active" id="tab-concepts" aria-label="Interactive course curriculum">
+      <div class="course-bar" id="sync-strip">
+        <div class="course-bar-left">
+          <h1 class="compact-title">Generative AI &amp; NLP</h1>
+          <span class="sep">|</span>
+          <span id="meta-instructor">Amir Jafari, PhD</span>
+          <span class="sep">|</span>
+          <span id="meta-deadlines">Exam 2: Dec 7 · Project: Dec 9</span>
+          <span class="sep">|</span>
+          <span id="meta-synced">Synced: 2026-12-06</span>
+        </div>
+        <div class="course-bar-right">
+          <button type="button" id="socratic-mode-btn" class="act-btn is-done" title="Toggle step-by-step Socratic dialogue vs all turns open">Socratic: Guided</button>
+          <button type="button" id="exam2-sprint-btn" class="act-btn primary">Exam 2 Sprint (Stages 6–10)</button>
+          <button type="button" id="focus-mode-btn" class="act-btn">View: Stage 1</button>
+        </div>
+      </div>
+
+      <div class="study-layout">
+        <aside class="course-sidebar" id="course-sidebar" aria-label="Course navigation">
+          <div class="sidebar-progress" id="mastery-bar">
+            <div class="sp-top">
+              <span class="m-stat"><strong id="m-overall">0 / 49</strong> Topics (<span id="m-pct">0%</span>)</span>
+              <button type="button" id="reset-progress-btn" class="text-btn">Reset</button>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="m-bar-fill" style="width:0%"></div></div>
+            <div class="sp-sub">
+              <span>Dialogues: <strong id="m-dlgs">0 / 49</strong></span>
+              <span>Exam 2: <strong id="m-exam2">0 / 23</strong></span>
+            </div>
+            <div class="sp-sub">
+              <span>Quizzes: <strong id="m-quizzes">0 / 10</strong></span>
+              <span>Labs: <strong id="m-bugs">0 / 10</strong></span>
+            </div>
+          </div>
+
+          <div class="sidebar-tools">
+            <input type="search" id="concept-search" class="search-input" placeholder="Search 49 topics, symbols..." aria-label="Filter topics" />
+            <div class="mode-pills" role="group" aria-label="Reading mode">
+              <button type="button" class="filter-btn active" data-part="stage">Stage</button>
+              <button type="button" class="filter-btn" data-part="lesson">1 Card</button>
+              <button type="button" class="filter-btn" data-part="part2">Exam 2</button>
+              <button type="button" class="filter-btn" data-part="all">All 49</button>
+            </div>
+          </div>
+
+          <div class="roadmap-spine" id="roadmap-strip" aria-label="10-stage curriculum"></div>
+        </aside>
+
+        <div id="modules-container" class="modules-main"></div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-lectures" aria-labelledby="lectures-heading" hidden>
+      <div class="section-head">
+        <div class="section-head-row">
+          <div>
+            <h2 id="lectures-heading" class="sec-h2">Lecture Decks &amp; Stage Roadmaps</h2>
+            <p class="sec-lead">Jump from any lecture deck straight into its interactive Socratic stage, worked derivations, and GitHub codebase.</p>
+          </div>
+          <div class="tab-stat-box">
+            <span class="tab-stat-lbl">Studied: <strong id="lec-stat">0 / 13</strong></span>
+            <div class="progress-track"><div class="progress-fill" id="lec-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="tab-toolbar">
+          <input type="search" id="lec-search" class="search-input tab-search" placeholder="Search lectures, derivations, textbooks..." aria-label="Search lectures" />
+          <div class="tab-pills" data-tab-filter="lectures">
+            <button type="button" class="tab-pill active" data-val="all">All (13)</button>
+            <button type="button" class="tab-pill" data-val="part1">Exam 1 (5)</button>
+            <button type="button" class="tab-pill" data-val="part2">Exam 2 Core (8)</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="lectures-table">
+          <thead>
+            <tr>
+              <th>Deck &amp; Track</th>
+              <th>Schedule</th>
+              <th>Readings &amp; Repo Folders</th>
+              <th>What You Derive</th>
+              <th>Study Actions</th>
+            </tr>
+          </thead>
+          <tbody id="lectures-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-homeworks" aria-labelledby="homeworks-heading" hidden>
+      <div class="section-head">
+        <div class="section-head-row">
+          <div>
+            <h2 id="homeworks-heading" class="sec-h2">Homework Workshop &amp; Bug Shield</h2>
+            <p class="sec-lead">Prepare for every coding assignment: open the prerequisite Socratic lesson, predict the grading trap first, and check off completed HWs.</p>
+          </div>
+          <div class="tab-stat-box">
+            <span class="tab-stat-lbl">Completed: <strong id="hw-stat">0 / 9</strong></span>
+            <div class="progress-track"><div class="progress-fill" id="hw-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="tab-toolbar">
+          <input type="search" id="hw-search" class="search-input tab-search" placeholder="Search homeworks, libraries, bugs..." aria-label="Search homeworks" />
+          <div class="tab-pills" data-tab-filter="homeworks">
+            <button type="button" class="tab-pill active" data-val="all">All (9)</button>
+            <button type="button" class="tab-pill" data-val="part1">Exam 1 (5)</button>
+            <button type="button" class="tab-pill" data-val="part2">Exam 2 Core (4)</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="homeworks-table">
+          <thead>
+            <tr>
+              <th>Assignment</th>
+              <th>What You Build</th>
+              <th>Bug Shield</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="homeworks-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-quizzes" aria-labelledby="quizzes-heading" hidden>
+      <div class="section-head">
+        <div class="section-head-row">
+          <div>
+            <h2 id="quizzes-heading" class="sec-h2">Interactive Quiz &amp; Exam Arena</h2>
+            <p class="sec-lead">Practice Dr. Jafari's zero-partial-credit multi-select drills and silent bug labs right here, or launch the full Exam 2 mock simulator.</p>
+          </div>
+          <div class="tab-stat-box">
+            <span class="tab-stat-lbl">Drills: <strong id="qz-stat">0 / 10</strong> · Labs: <strong id="qz-labs">0 / 10</strong></span>
+            <div class="progress-track"><div class="progress-fill" id="qz-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="tab-toolbar">
+          <div class="tab-pills" data-tab-filter="quizzes">
+            <button type="button" class="tab-pill active" data-val="all">All (10)</button>
+            <button type="button" class="tab-pill" data-val="part1">Exam 1 (4)</button>
+            <button type="button" class="tab-pill" data-val="part2">Exam 2 Core (6)</button>
+          </div>
+          <div class="arena-cta-group">
+            <button type="button" id="launch-exam2-mock-btn" class="act-btn primary">Launch Exam 2 Mock Simulator (Stages 6–10)</button>
+            <button type="button" id="close-mock-btn" class="act-btn" hidden>Close Simulator</button>
+          </div>
+        </div>
+      </div>
+      <div id="exam2-mock-arena" class="mock-arena" hidden></div>
+      <div class="table-scroll">
+        <table class="data-table" id="quizzes-table">
+          <thead>
+            <tr>
+              <th>Assessment</th>
+              <th>Date</th>
+              <th>Scope &amp; Format</th>
+              <th>Recurring Trap (Test Yourself)</th>
+              <th>Live Practice</th>
+            </tr>
+          </thead>
+          <tbody id="quizzes-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-exercises" aria-labelledby="exercises-heading" hidden>
+      <div class="section-head">
+        <div class="section-head-row">
+          <div>
+            <h2 id="exercises-heading" class="sec-h2">In-Class Lab Scripts</h2>
+            <p class="sec-lead">Filter all 19 official Python and notebook labs by API or exam track, jump to the concept lesson first, and track what you have run.</p>
+          </div>
+          <div class="tab-stat-box">
+            <span class="tab-stat-lbl">Practiced: <strong id="ex-stat">0 / 19</strong></span>
+            <div class="progress-track"><div class="progress-fill" id="ex-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="tab-toolbar">
+          <input type="search" id="ex-search" class="search-input tab-search" placeholder="Search APIs (FAISS, LSTM, Matcher)..." aria-label="Search class exercises" />
+          <div class="tab-pills" data-tab-filter="exercises">
+            <button type="button" class="tab-pill active" data-val="all">All (19)</button>
+            <button type="button" class="tab-pill" data-val="part1">Exam 1 (8)</button>
+            <button type="button" class="tab-pill" data-val="part2">Exam 2 Core (11)</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" id="exercises-table">
+          <thead>
+            <tr>
+              <th>Script &amp; Track</th>
+              <th>Core APIs</th>
+              <th>What You Practice</th>
+              <th>Lab Actions</th>
+            </tr>
+          </thead>
+          <tbody id="exercises-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="animations.js?v=e29ea6128a"></script>
+  <script defer src="app.js?v=e29ea6128a"></script>
+</body>
+</html>
